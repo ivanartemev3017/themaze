@@ -289,9 +289,9 @@ namespace MazeRunner.EditorTools
             // 32-bit too: many budget phones run 32-bit Android and reject arm64-only packages as "invalid".
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-            PlayerSettings.bundleVersion = "1.0.0";
-            // Google Play already has versionCode 20 (v0.2.1); every upload must be higher.
-            if (PlayerSettings.Android.bundleVersionCode < 21) PlayerSettings.Android.bundleVersionCode = 21;
+            PlayerSettings.bundleVersion = "1.1.0";
+            // Google Play has versionCode 21 (v1.0.0); every upload must be higher.
+            if (PlayerSettings.Android.bundleVersionCode < 22) PlayerSettings.Android.bundleVersionCode = 22;
 
             const string iconPath = Root + "/Art/Icon.png";
             var imp = (TextureImporter)AssetImporter.GetAtPath(iconPath);
