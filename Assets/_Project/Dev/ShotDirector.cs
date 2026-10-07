@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,7 @@ namespace MazeRunner.Dev
     /// <summary>
     /// Editor-only automation for verifying the game without a human: renders screenshots of any screen
     /// and lets a bot play levels. Driven by a command file written by EditorTools.Shots.
-    /// Commands (one per line): menu | levels CH | play CH LV | daily | wait SEC | shot NAME | bot [TIMEOUT]
+    /// Commands (one per line): menu | levels CH | play CH LV | daily | escape | botescape N | skins | escbest N | skin N | wait SEC | shot NAME | bot [TIMEOUT]
     ///                          | botall CH FROM TO | size W H | quit
     /// </summary>
     public sealed class ShotDirector : MonoBehaviour
@@ -66,13 +66,18 @@ namespace MazeRunner.Dev
                     case "daily": App.I.Play(LevelConfig.Daily(System.DateTime.Now)); yield return Frames(2); break;
                     case "wait": yield return new WaitForSecondsRealtime(float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture)); break;
                     case "shot": Shot(a[1]); break;
-                    case "bot": yield return Bot(a.Length > 1 ? float.Parse(a[1]) : 240f); break;
+                    case "bot": yield return Bot(a.Length > 1 ? float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 240f); break;
                     case "botall": yield return BotAll(int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3])); break;
                     case "unlock": Save.FullUnlocked = true; break;
                     case "pause": App.I.ShowPause(); yield return Frames(2); break;
                     case "unlockui": App.I.ShowUnlock(); yield return Frames(2); break;
                     case "settings": App.I.ShowSettings(); yield return Frames(2); break;
                     case "timescale": Time.timeScale = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
+                    case "escape": App.I.StartEscape(); yield return Frames(2); Attach(); break;
+                    case "botescape": yield return BotEscape(int.Parse(a[1])); break;
+                    case "skins": App.I.ShowSkins(); yield return Frames(3); break;
+                    case "escbest": Save.D.EscapeBest = int.Parse(a[1]); break;
+                    case "skin": Save.D.Skin = int.Parse(a[1]); break;
                     case "quit": Quit(); yield break;
                 }
             }
@@ -114,7 +119,7 @@ namespace MazeRunner.Dev
             Debug.Log("[MR] shot saved " + Path.GetFullPath(path));
         }
 
-        // ── bot ─────────────────────────────────────────────────────────────────
+        // в”Ђв”Ђ bot в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
         LevelResult _last;
 
         IEnumerator Bot(float timeout)
@@ -148,6 +153,20 @@ namespace MazeRunner.Dev
                 App.I.CloseOverlay();
             }
             Debug.Log($"[MR] botall ch{ch} {from}..{to}: won {won}/{total}");
+        }
+
+        IEnumerator BotEscape(int mazes)
+        {
+            for (int i = 0; i < mazes; i++)
+            {
+                var lv = App.I.World.Level;
+                Attach();
+                yield return Bot(400f);
+                if (_last == null || !_last.Won) break;
+                while (App.I.World == null || App.I.World.Level == lv) yield return null;
+                yield return Frames(2);
+            }
+            Debug.Log($"[MR] botescape done: best={Save.D.EscapeBest}");
         }
 
         static Vector2 Steer(LevelController lv)

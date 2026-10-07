@@ -18,6 +18,9 @@ namespace MazeRunner
         public int DailyStreak;
         public string DailyStreakDate = "";
         public bool SeenIntro;
+        public int EscapeBest;
+        public int EscapeRuns;
+        public int Skin;
     }
 
     /// <summary>Single JSON blob in PlayerPrefs. Small, versioned, survives app updates.</summary>
@@ -56,6 +59,23 @@ namespace MazeRunner
         public static int StarsOf(int chapter, int level) => D.Stars[Idx(chapter, level)];
         public static float BestOf(int chapter, int level) => D.Best[Idx(chapter, level)];
 
+        /// <summary>Records a finished escape run; returns true when it beats the best.</summary>
+        public static bool RecordEscape(int mazes)
+        {
+            D.EscapeRuns++;
+            bool better = mazes > D.EscapeBest;
+            if (better) D.EscapeBest = mazes;
+            Flush();
+            return better;
+        }
+
+        public static int TotalStars()
+        {
+            int s = 0;
+            for (int c = 0; c < LevelConfig.ChapterCount; c++) s += ChapterStars(c);
+            return s;
+        }
+
         public static int ChapterStars(int chapter)
         {
             int s = 0;
@@ -82,6 +102,7 @@ namespace MazeRunner
         /// <summary>Records a result; returns true when it is a new best time.</summary>
         public static bool Record(LevelConfig cfg, int stars, float time)
         {
+            if (cfg.IsEscape) return false; // a run is recorded once, when it ends (RecordEscape)
             if (cfg.IsDaily)
             {
                 string today = DateTime.Now.ToString("yyyy-MM-dd");

@@ -13,6 +13,7 @@ namespace MazeRunner
         public bool StarExit, StarPar, StarShards;
         public int Stars => (StarExit ? 1 : 0) + (StarPar ? 1 : 0) + (StarShards ? 1 : 0);
         public bool NewBest;
+        public int EscapeMazes;       // escape mode: mazes cleared before the run ended
     }
 
     /// <summary>Rules of one level: timer, wall shifts, pickups, enemies, win/lose.</summary>
@@ -24,6 +25,8 @@ namespace MazeRunner
         const float IntroTime = 2.4f;
         const float HourglassBonus = 15f;
         const float FreezeTime = 6f;
+        const float EscapeShardBonus = 3f;
+        const float EscapeTimeShare = 0.5f;
 
         public LevelConfig Cfg { get; private set; }
         public MazeData Maze { get; private set; }
@@ -63,7 +66,8 @@ namespace MazeRunner
             Gate = ExitGate.Spawn(transform, maze, theme, cfg.NeedKey);
 
             PlacePickupsAndEnemies(theme);
-            TimeLeft = cfg.TimeLimit;
+            // Escape: what is left on the clock carries over, plus part of this maze's own budget.
+            TimeLeft = cfg.IsEscape && cfg.Level > 0 ? cfg.CarryTime + Round5(cfg.TimeLimit * EscapeTimeShare) : cfg.TimeLimit;
             _shiftTimer = cfg.ShiftInterval > 0 ? cfg.FirstShiftDelay + IntroTime : float.PositiveInfinity;
             _introLeft = IntroTime;
             State = Phase.Intro;
@@ -294,7 +298,12 @@ namespace MazeRunner
                 case PickupKind.Shard:
                     ShardsGot++;
                     Sfx.I?.Shard();
-                    Toast?.Invoke(Loc.F("shard", ShardsGot, ShardsTotal));
+                    if (Cfg.IsEscape)
+                    {
+                        TimeLeft += EscapeShardBonus;
+                        Toast?.Invoke(Loc.F("time_bonus", (int)EscapeShardBonus));
+                    }
+                    else Toast?.Invoke(Loc.F("shard", ShardsGot, ShardsTotal));
                     break;
                 case PickupKind.Key:
                     HasKey = true;
@@ -342,7 +351,13 @@ namespace MazeRunner
 
         void ShowLevelHint()
         {
-            if (Cfg.IsDaily) return;
+            if (Cfg.IsEscape)
+            {
+                if (Cfg.Level == 0) Toast?.Invoke(Loc.Get("hint_escape"));
+                else if (Cfg.NeedKey && Cfg.Level == 3) Toast?.Invoke(Loc.Get("hint_key"));
+                return;
+            }
+            if (Cfg.IsSpecial) return;
             var prev = Cfg.Level > 0 ? LevelConfig.For(Cfg.Chapter, Cfg.Level - 1) : null;
             string key = null;
             if (Cfg.Chapter == 0 && Cfg.Level == 0) key = "hint_move";

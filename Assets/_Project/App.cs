@@ -21,6 +21,8 @@ namespace MazeRunner
         Hud _hud;
         LevelConfig _current;
         int _levelsChapter;
+        int _runSeed;          // escape run in progress
+        int _skinsBefore;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoBoot()
@@ -127,12 +129,19 @@ namespace MazeRunner
             Screens.Levels(NewScreen("Levels", ShowMenu), chapter);
         }
 
+        public void ShowSkins()
+        {
+            if (World == null || World.Level != null) BuildWorld(LevelConfig.For(Mathf.Clamp(Save.D.LastChapter, 0, LevelConfig.ChapterCount - 1), 14), showcase: true);
+            Screens.Skins(NewScreen("Skins", ShowMenu));
+        }
+
         public void ShowSettings() => Screens.Settings(NewOverlay("Settings"));
         public void ShowUnlock() => Screens.Unlock(NewOverlay("Unlock"));
 
         public void Play(LevelConfig cfg)
         {
             _current = cfg;
+            _skinsBefore = Skins.UnlockedMask();
             BuildWorld(cfg, showcase: false);
             var root = NewScreen("Game", ShowPause);
             _hud = Hud.Create(root, World.Level);
@@ -150,7 +159,18 @@ namespace MazeRunner
             Play(LevelConfig.For(ch, lv));
         }
 
-        public void Retry() => Play(_current.IsDaily ? LevelConfig.Daily(System.DateTime.Now) : LevelConfig.For(_current.Chapter, _current.Level));
+        public void Retry()
+        {
+            if (_current.IsEscape) StartEscape();
+            else Play(_current.IsDaily ? LevelConfig.Daily(System.DateTime.Now) : LevelConfig.For(_current.Chapter, _current.Level));
+        }
+
+        /// <summary>Escape mode: a fresh endless run from maze 1.</summary>
+        public void StartEscape()
+        {
+            _runSeed = System.Environment.TickCount & 0x3fffffff;
+            Play(LevelConfig.Escape(_runSeed, 0, 0f));
+        }
 
         public void ShowPause()
         {
@@ -162,7 +182,36 @@ namespace MazeRunner
 
         void ShowResult(LevelResult r)
         {
+            if (r.Cfg.IsEscape)
+            {
+                if (r.Won)
+                {
+                    // No result card between mazes: the run keeps going with the time that is left.
+                    var next = LevelConfig.Escape(_runSeed, r.Cfg.Level + 1, World.Level.TimeLeft);
+                    int before = _skinsBefore;
+                    Play(next);
+                    _skinsBefore = before;
+                    Toast(Loc.F("maze_n", next.Level + 1));
+                    return;
+                }
+                r.EscapeMazes = r.Cfg.Level;
+                r.NewBest = Save.RecordEscape(r.EscapeMazes);
+            }
             Screens.Result(NewOverlay("Result"), r);
+            AnnounceNewSkins();
+        }
+
+        void AnnounceNewSkins()
+        {
+            int now = Skins.UnlockedMask(), fresh = now & ~_skinsBefore;
+            _skinsBefore = now;
+            for (int i = 0; i < Skins.All.Length; i++)
+            {
+                if ((fresh & (1 << i)) == 0) continue;
+                Sfx.I?.Key();
+                Screens.FloatingToast(Canvas, Loc.F("skin_new", Skins.All[i].Name), top: true);
+                return;
+            }
         }
 
         public void Toast(string text)

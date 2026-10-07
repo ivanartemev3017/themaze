@@ -35,6 +35,14 @@ namespace MazeRunner
             playLabel.rectTransform.offsetMin = new Vector2(0, 30);
             play.transform.DOScale(1.035f, 0.9f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(play.gameObject);
 
+            var escape = Button(root, Loc.Get("escape"), App.StartEscape, Style.Secondary, 46);
+            escape.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(300, 150), new Vector2(750, 430), new Vector2(0, 0));
+            var escLabel = escape.GetComponentInChildren<TextMeshProUGUI>();
+            escLabel.rectTransform.offsetMin = new Vector2(0, 30);
+            string escInfo = Save.D.EscapeBest > 0 ? Loc.F("escape_best", Save.D.EscapeBest) : Loc.Get("escape_new");
+            var escSub = Text(escape.transform, escInfo, 26, Muted);
+            escSub.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(290, 40), new Vector2(0, 16), new Vector2(0.5f, 0));
+
             var levels = Button(root, Loc.Get("levels"), () => App.ShowLevels(ch), Style.Secondary, 44);
             levels.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(300, 110), new Vector2(110, 290), new Vector2(0, 0));
 
@@ -50,7 +58,13 @@ namespace MazeRunner
             var stars = Image(root, "StarIcon", Star, Gold);
             stars.rectTransform.Place(new Vector2(0, 0), new Vector2(44, 44), new Vector2(118, 120), new Vector2(0, 0));
             var st = Text(root, $"{total} / {LevelConfig.ChapterCount * LevelConfig.LevelsPerChapter * 3}", 34, Ink, false, TextAlignmentOptions.Left);
-            st.rectTransform.Place(new Vector2(0, 0), new Vector2(400, 44), new Vector2(176, 120), new Vector2(0, 0));
+            st.rectTransform.Place(new Vector2(0, 0), new Vector2(230, 44), new Vector2(176, 120), new Vector2(0, 0));
+
+            var skins = Button(root, Loc.Get("skins"), App.ShowSkins, Style.Ghost, 36);
+            skins.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(300, 96), new Vector2(430, 94), new Vector2(0, 0));
+            var dot = MazeRunner.Skins.Current.LightOr(AssetBank.I.Theme(ch).Torch);
+            var sw = Image(skins.transform, "Swatch", CircleSprite, dot);
+            sw.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(30, 30), new Vector2(26, 0), new Vector2(0, 0.5f));
 
             var gear = IconButton(root, Gear, App.ShowSettings, 110);
             gear.GetComponent<RectTransform>().Place(new Vector2(1, 1), new Vector2(110, 110), new Vector2(-50, -50));
@@ -74,6 +88,68 @@ namespace MazeRunner
                 for (int i = 0; i < 256; i++) { float t = i / 255f; tex.SetPixel(i, 0, new Color(1, 1, 1, Mathf.Pow(1f - t, 1.4f))); }
                 tex.Apply();
                 return _gradient = Sprite.Create(tex, new Rect(0, 0, 256, 1), new Vector2(0.5f, 0.5f));
+            }
+        }
+
+        // ── skins ───────────────────────────────────────────────────────────────
+        public static void Skins(RectTransform root)
+        {
+            var bg = Image(root, "Bg", null, new Color(0.02f, 0.02f, 0.03f, 0.72f));
+            bg.rectTransform.Fill();
+
+            var back = IconButton(root, Arrow, App.ShowMenu, 110);
+            back.GetComponent<RectTransform>().Place(new Vector2(0, 1), new Vector2(110, 110), new Vector2(50, -50));
+            back.transform.GetChild(0).localRotation = Quaternion.Euler(0, 0, 90);
+
+            var title = Text(root, Loc.Get("skins_title"), 84, Ink, title: true);
+            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(1200, 110), new Vector2(0, -50), new Vector2(0.5f, 1));
+            var sub = Text(root, Loc.F("skins_sub", Save.TotalStars(), Save.D.EscapeBest), 32, Muted);
+            sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(1400, 50), new Vector2(0, -160), new Vector2(0.5f, 1));
+
+            var all = MazeRunner.Skins.All;
+            var current = MazeRunner.Skins.Current;
+            var torch = AssetBank.I.Theme(Mathf.Clamp(Save.D.LastChapter, 0, LevelConfig.ChapterCount - 1)).Torch;
+            var grid = Node(root, "Grid").Place(Mid, new Vector2(1500, 690), new Vector2(0, -90));
+            const int cols = 3;
+            for (int i = 0; i < all.Length; i++)
+            {
+                int idx = i;
+                var sk = all[i];
+                bool open = sk.Unlocked, sel = sk == current;
+                int col = i % cols, row = i / cols;
+                var card = Panel(grid, "Skin" + i, sel ? new Color(1f, 0.69f, 0.26f, 0.24f) : open ? PanelSoft : new Color(1, 1, 1, 0.03f));
+                card.rectTransform.Place(new Vector2(0, 1), new Vector2(480, 210), new Vector2(col * 510f, -row * 240f), new Vector2(0, 1));
+
+                var light = sk.LightOr(torch);
+                var halo = Image(card.transform, "Halo", Soft, new Color(light.r, light.g, light.b, open ? 0.55f : 0.12f));
+                halo.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(190, 190), new Vector2(10, 0), new Vector2(0, 0.5f));
+                var orb = Image(card.transform, "Orb", CircleSprite, open ? Color.Lerp(light, Color.white, 0.25f) : new Color(1, 1, 1, 0.12f));
+                orb.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(76, 76), new Vector2(67, 0), new Vector2(0, 0.5f));
+                if (sk.Trail && open)
+                {
+                    var ring = Image(card.transform, "Ring", RingSprite, light);
+                    ring.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(112, 112), new Vector2(49, 0), new Vector2(0, 0.5f));
+                }
+                if (!open)
+                {
+                    var l = Image(card.transform, "Lock", Lock, new Color(1, 1, 1, 0.5f));
+                    l.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(54, 54), new Vector2(78, 0), new Vector2(0, 0.5f));
+                }
+
+                var name = Text(card.transform, sk.Name, 40, open ? Ink : Muted, title: true, TextAlignmentOptions.Left);
+                name.rectTransform.Place(new Vector2(0, 1), new Vector2(270, 60), new Vector2(200, -40), new Vector2(0, 1));
+                string status = sel ? Loc.Get("skin_on") : open ? Loc.Get("skin_pick")
+                    : sk.Escape > 0 ? Loc.F("skin_need_escape", sk.Escape) : Loc.F("skin_need_stars", sk.Stars);
+                var st = Text(card.transform, status, 30, sel ? Amber : open ? Teal : Muted, false, TextAlignmentOptions.Left);
+                st.rectTransform.Place(new Vector2(0, 0), new Vector2(270, 80), new Vector2(200, 30), new Vector2(0, 0));
+
+                if (open && !sel)
+                {
+                    var btn = card.gameObject.AddComponent<Button>();
+                    btn.transition = Selectable.Transition.None;
+                    btn.onClick.AddListener(() => { Sfx.I?.Click(); MazeRunner.Skins.Select(idx); App.ShowSkins(); });
+                    card.gameObject.AddComponent<PressFx>();
+                }
             }
         }
 
@@ -251,6 +327,26 @@ namespace MazeRunner
         public static void Result(RectTransform overlay, LevelResult r)
         {
             var card = Card(overlay, new Vector2(900, 900));
+            if (r.Cfg.IsEscape)
+            {
+                Heading(card, Loc.Get("escape_over"), Danger, -50);
+                var why = Text(card, Loc.Get(r.Reason == "caught" ? "caught_sub" : "timeout_sub"), 34, Muted);
+                why.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(800, 60), new Vector2(0, -165), new Vector2(0.5f, 1));
+                var big = Text(card, r.EscapeMazes.ToString(), 220, r.NewBest ? Amber : Ink, title: true);
+                big.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(600, 240), new Vector2(0, -230), new Vector2(0.5f, 1));
+                big.transform.localScale = Vector3.zero;
+                big.transform.DOScale(1f, 0.5f).SetEase(Ease.OutBack).SetDelay(0.25f).SetUpdate(true).SetLink(big.gameObject);
+                var lbl = Text(card, Loc.Get("escape_mazes"), 38, Ink);
+                lbl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(800, 60), new Vector2(0, -470), new Vector2(0.5f, 1));
+                string best = r.NewBest ? $"<color=#FFB042>{Loc.Get("new_best")}</color>" : Loc.F("escape_best", Save.D.EscapeBest);
+                var bl = Text(card, best, 40, Muted, title: true);
+                bl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(800, 60), new Vector2(0, -540), new Vector2(0.5f, 1));
+                var again = Button(card, Loc.Get("escape_again"), App.Retry, Style.Primary, 46);
+                again.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(420, 130), new Vector2(170, 50), new Vector2(0.5f, 0));
+                var menuB = Button(card, Loc.Get("menu"), App.ShowMenu, Style.Secondary, 44);
+                menuB.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(300, 130), new Vector2(-220, 50), new Vector2(0.5f, 0));
+                return;
+            }
             if (r.Won)
             {
                 Heading(card, Loc.Get("escaped"), Teal, -40);
@@ -310,10 +406,11 @@ namespace MazeRunner
         }
 
         // ── toast outside gameplay ──────────────────────────────────────────────
-        public static void FloatingToast(RectTransform canvas, string text)
+        public static void FloatingToast(RectTransform canvas, string text, bool top = false)
         {
             var p = Panel(canvas, "Toast", new Color(0, 0, 0, 0.8f), false);
-            p.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(1100, 110), new Vector2(0, 80), new Vector2(0.5f, 0));
+            if (top) p.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(1100, 110), new Vector2(0, -40), new Vector2(0.5f, 1));
+            else p.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(1100, 110), new Vector2(0, 80), new Vector2(0.5f, 0));
             var t = Text(p.transform, text, 36, Ink);
             t.rectTransform.Fill(16);
             var cg = p.gameObject.AddComponent<CanvasGroup>();

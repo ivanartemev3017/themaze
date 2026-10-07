@@ -8,6 +8,7 @@ namespace MazeRunner
         public const int LevelsPerChapter = 30;
         public const int ChapterCount = 3;
         public const int DailyChapter = -1;
+        public const int EscapeChapter = -2;
 
         public int Chapter;   // 0..ChapterCount-1, or DailyChapter
         public int Level;     // 0..LevelsPerChapter-1
@@ -32,8 +33,11 @@ namespace MazeRunner
         public float TimeLimit;          // filled in by LevelController from the actual maze
         public float ParTime;
 
-        public int ThemeIndex => Chapter < 0 ? DailyTheme : Chapter;
-        int DailyTheme;
+        public int ThemeIndex => Chapter < 0 ? SpecialTheme : Chapter;
+        int SpecialTheme;
+
+        /// <summary>Escape mode: seconds carried over from the previous maze (0 for the first one).</summary>
+        public float CarryTime;
 
         public static LevelConfig For(int chapter, int level)
         {
@@ -72,12 +76,39 @@ namespace MazeRunner
             int seed = date.Year * 10000 + date.Month * 100 + date.Day;
             var rng = new System.Random(seed);
             var c = For(rng.Next(ChapterCount), 12 + rng.Next(14));
-            c.DailyTheme = c.Chapter;
+            c.SpecialTheme = c.Chapter;
             c.Chapter = DailyChapter;
             c.Seed = seed;
             return c;
         }
 
+        /// <summary>
+        /// Escape mode: maze <paramref name="index"/> of an endless run. Difficulty climbs through the
+        /// stone chapter curve and then past it; owners of the full game get the other worlds' looks too.
+        /// </summary>
+        public static LevelConfig Escape(int runSeed, int index, float carryTime)
+        {
+            var c = For(0, Mathf.Min(LevelsPerChapter - 1, 2 + index * 2));
+            int extra = Mathf.Max(0, index - 14);
+            if (extra > 0)
+            {
+                // Past the end of the curve: faster shifts and spiders, slowly bigger mazes.
+                c.ShiftInterval = Mathf.Max(5f, c.ShiftInterval - extra * 0.15f);
+                c.EnemyChaseSpeed = Mathf.Min(5.2f, c.EnemyChaseSpeed + extra * 0.04f);
+                int size = Mathf.Min(20, c.H + extra / 3);
+                c.H = size; c.W = size + size / 3;
+            }
+            c.NeedKey = index >= 3 && index % 3 == 0;
+            c.SpecialTheme = Save.FullUnlocked ? (index / 3) % ChapterCount : 0;
+            c.Chapter = EscapeChapter;
+            c.Level = index;
+            c.Seed = runSeed + index * 15485863;
+            c.CarryTime = carryTime;
+            return c;
+        }
+
         public bool IsDaily => Chapter == DailyChapter;
+        public bool IsEscape => Chapter == EscapeChapter;
+        public bool IsSpecial => Chapter < 0;
     }
 }

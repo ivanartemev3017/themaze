@@ -55,7 +55,9 @@ namespace MazeRunner
                 _shiftBar.rectTransform.offsetMin = _shiftBar.rectTransform.offsetMax = Vector2.zero;
             }
 
-            string label = _lv.Cfg.IsDaily ? Loc.Get("daily") : $"{Loc.Get("level")} {_lv.Cfg.Level + 1}";
+            string label = _lv.Cfg.IsDaily ? Loc.Get("daily")
+                : _lv.Cfg.IsEscape ? $"{Loc.Get("escape")} · {Loc.F("maze_n", _lv.Cfg.Level + 1)}"
+                : $"{Loc.Get("level")} {_lv.Cfg.Level + 1}";
             _levelLabel = Text(_root, label, 30, Muted, title: true);
             _levelLabel.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(500, 44), new Vector2(0, -186));
 
@@ -90,7 +92,7 @@ namespace MazeRunner
             if (_lv == null) return;
 
             // Timer.
-            float t = _lv.State == LevelController.Phase.Intro ? _lv.Cfg.TimeLimit : _lv.TimeLeft;
+            float t = _lv.TimeLeft;
             _timer.text = Loc.Time(Mathf.Ceil(t));
             bool low = t < 15f && _lv.State == LevelController.Phase.Playing;
             float pulse = low ? 0.5f + 0.5f * Mathf.Sin(Time.time * 10f) : 0f;

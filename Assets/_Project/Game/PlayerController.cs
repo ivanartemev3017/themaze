@@ -56,12 +56,16 @@ namespace MazeRunner
                 r.receiveShadows = false;
             }
 
+            var skin = Skins.Current;
+            var light = skin.LightOr(theme.Torch);
+            Skins.TintBody(go, skin.Body);
+
             // Torch: the only warm light in the maze.
             var torch = new GameObject("Torch").AddComponent<Light>();
             torch.transform.SetParent(go.transform, false);
             torch.transform.localPosition = new Vector3(0, 3.2f, 0.4f);
             torch.type = LightType.Point;
-            torch.color = theme.Torch;
+            torch.color = light;
             torch.range = lightRange;
             torch.intensity = 9f;
             torch.shadows = LightShadows.None;
@@ -75,12 +79,36 @@ namespace MazeRunner
             var rr = ring.AddComponent<MeshRenderer>();
             var rm = new Material(AssetBank.I.Glow);
             rm.SetFloat("_Shape", 0);
-            rm.SetColor("_Color", new Color(theme.Torch.r, theme.Torch.g, theme.Torch.b, 0.7f));
+            rm.SetColor("_Color", new Color(light.r, light.g, light.b, 0.7f));
             rr.sharedMaterial = rm;
             rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            if (skin.Trail) AddTrail(go.transform, light);
+
             go.SetActive(true);
             return pc;
+        }
+
+        /// <summary>Glowing streak along the floor behind the runner (earned looks only).</summary>
+        static void AddTrail(Transform parent, Color color)
+        {
+            var t = new GameObject("Trail");
+            t.transform.SetParent(parent, false);
+            t.transform.localPosition = Vector3.up * 0.12f;
+            var tr = t.AddComponent<TrailRenderer>();
+            tr.time = 0.55f;
+            tr.minVertexDistance = 0.15f;
+            tr.widthCurve = AnimationCurve.Linear(0f, 1.1f, 1f, 0.1f);
+            tr.alignment = LineAlignment.TransformZ;
+            t.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // ribbon lies flat on the floor
+            tr.textureMode = LineTextureMode.Stretch;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            var m = new Material(AssetBank.I.Glow);
+            m.SetFloat("_Shape", 1);
+            m.SetFloat("_Softness", 1.2f);
+            m.SetColor("_Color", new Color(color.r, color.g, color.b, 0.9f));
+            tr.sharedMaterial = m;
         }
 
         void Awake()
