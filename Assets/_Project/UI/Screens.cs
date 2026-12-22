@@ -386,7 +386,7 @@ namespace MazeRunner
             }
             if (r.Won)
             {
-                Heading(card, Loc.Get("escaped"), Teal, -40);
+                Heading(card, Loc.Get(r.Cfg.Boss ? "boss_won" : "escaped"), r.Cfg.Boss ? Gold : Teal, -40);
                 // Stars pop in one by one.
                 bool[] got = { r.StarExit, r.StarPar, r.StarShards };
                 for (int i = 0; i < 3; i++)
@@ -452,7 +452,7 @@ namespace MazeRunner
                 }
                 else
                 {
-                    var sub = Text(card, Loc.Get(caught ? "caught_sub" : "timeout_sub"), 40, Muted);
+                    var sub = Text(card, Loc.Get(caught ? r.Cfg.Boss ? "boss_caught" : "caught_sub" : "timeout_sub"), 40, Muted);
                     sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(660, 140), new Vector2(0, -240), new Vector2(0.5f, 1));
                 }
                 Stack(card, -530,

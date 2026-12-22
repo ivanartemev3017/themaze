@@ -6,7 +6,12 @@ namespace MazeRunner
     /// <summary>Tiny two-language table: Russian for ru/uk/be devices, English everywhere else.</summary>
     public static class Loc
     {
-        public static readonly bool Ru = Application.systemLanguage is SystemLanguage.Russian or SystemLanguage.Ukrainian or SystemLanguage.Belarusian;
+#if UNITY_EDITOR
+        static readonly bool ForceEn = System.IO.File.Exists("Temp/mr_en"); // store screenshots
+#else
+        const bool ForceEn = false;
+#endif
+        public static readonly bool Ru = !ForceEn && Application.systemLanguage is SystemLanguage.Russian or SystemLanguage.Ukrainian or SystemLanguage.Belarusian;
 
         static readonly Dictionary<string, (string en, string ru)> T = new()
         {
@@ -79,8 +84,14 @@ namespace MazeRunner
             ["ch1"]          = ("THE SEWERS", "КАНАЛИЗАЦИЯ"),
             ["ch3"]          = ("THE CLOCKWORK", "МЕХАНИЗМ"),
             ["hint_wheel"]   = ("The dials turn with everyone on them. The light runs where they will go.", "Круги поворачиваются вместе с тобой. Огонь бежит туда, куда повернёт."),
-            ["card3"]        = ("THE KEEPER OF HOURS", "ЧАСОВЩИЦА"),
-            ["card_sub3"]    = ("You are late.", "Ты опаздываешь."),
+            ["card3"]        = ("THE APPRENTICE", "ПОДМАСТЕРЬЕ"),
+            ["card_sub3"]    = ("The Keeper is expecting you.", "Часовщица тебя уже ждёт."),
+            ["card4"]        = ("THE KEEPER OF HOURS", "ЧАСОВЩИЦА"),
+            ["card_sub4"]    = ("You are late.", "Ты опаздываешь."),
+            ["hint_boss"]    = ("At every strike the Keeper hears where you are. Keep moving!", "С каждым ударом Часовщица слышит, где ты. Не стой!"),
+            ["boss_rush"]    = ("The key is out. The clock has gone mad. RUN!", "Ключ у тебя. Часы сошли с ума. БЕГИ!"),
+            ["boss_won"]     = ("THE CLOCK HAS STOPPED", "ЧАСЫ ОСТАНОВИЛИСЬ"),
+            ["boss_caught"]  = ("Right on time.", "Точно по расписанию."),
             ["ch2"]          = ("THE SANDS", "ПЕСКИ"),
             ["daily_sub"]    = ("A new maze every day. Streak: {0}", "Новый лабиринт каждый день. Серия: {0}"),
             ["daily_best"]   = ("Today's best: {0}", "Лучшее сегодня: {0}"),

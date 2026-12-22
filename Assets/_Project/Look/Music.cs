@@ -29,7 +29,7 @@ namespace MazeRunner
         double _handover = -1;           // dsp time when the other deck takes over
         AudioSource _hit;
         readonly float[] _mix = new float[Layers], _want = new float[Layers];
-        int _world = -1; float _pitch = 1f, _hush, _master = 1f, _fadeIn;
+        int _world = -1, _piece; float _pitch = 1f, _hush, _master = 1f, _fadeIn;
 
         /// <summary>1 on the beat, fading to 0 before the next one. For everything that should breathe with the music.</summary>
         public static float Beat { get; private set; }
@@ -58,11 +58,16 @@ namespace MazeRunner
             _hit = gameObject.AddComponent<AudioSource>(); _hit.playOnAwake = false; _hit.priority = 5;
         }
 
-        static AudioClip Clip(int world, string part) => AssetBank.I.Sound($"mus_{Worlds[world]}_{part}");
+        /// <summary>Every world has two pieces over the same war drums; neighbouring levels alternate between them.</summary>
+        static AudioClip Clip(int world, string part, int piece = 0)
+        {
+            var c = piece > 0 ? AssetBank.I.Sound($"mus_{Worlds[world]}_b_{part}") : null;
+            return c != null ? c : AssetBank.I.Sound($"mus_{Worlds[world]}_{part}");
+        }
         float Bpm => Tempo[_world] * _pitch;
 
         /// <summary>Which world we are in and how often its walls move (0 = never).</summary>
-        public void Enter(int world, float shiftInterval)
+        public void Enter(int world, float shiftInterval, int piece = 0)
         {
             world = Mathf.Clamp(world, 0, Worlds.Length - 1);
             if (Clip(world, "bed") == null) world = 0;
@@ -74,8 +79,8 @@ namespace MazeRunner
                 _pitch = Mathf.Clamp(n / beats, 0.94f, 1.07f);
             }
             _hush = 0f;
-            if (world == _world && _deck[_live].World == world) { foreach (var d in _deck) foreach (var s in d.S) s.pitch = _pitch; return; }
-            _world = world; _fadeIn = 0f;
+            if (world == _world && piece == _piece && _deck[_live].World == world) { foreach (var d in _deck) foreach (var s in d.S) s.pitch = _pitch; return; }
+            _world = world; _piece = piece; _fadeIn = 0f;
             Cue(AudioSettings.dspTime + 0.12, 0);
         }
 
@@ -85,7 +90,7 @@ namespace MazeRunner
             var d = _deck[1 - _live]; d.Stop(); d.World = _world;
             for (int i = 0; i < Layers; i++)
             {
-                var c = Clip(_world, Part[i]); var s = d.S[i];
+                var c = Clip(_world, Part[i], _piece); var s = d.S[i];
                 if (c == null) continue;
                 s.clip = c; s.pitch = _pitch; s.volume = 0f;
                 int perBar = Mathf.RoundToInt(c.frequency * 240f / Tempo[_world]);

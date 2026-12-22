@@ -203,7 +203,8 @@ namespace MazeRunner
         {
             if (Busy) return;
             int n = Director.Count(Scene.Spotted);
-            if (Director.Allow(Scene.Spotted)) Play(n % 2 == 1 && StalkClear(e) ? StalkShot(e) : SpottedShot(e, cell), true);
+            bool debut = e.Boss && !Director.Seen("card4"); // she is introduced no matter how recent the last shot was
+            if (Director.Allow(Scene.Spotted) || debut) Play(!debut && n % 2 == 1 && StalkClear(e) ? StalkShot(e) : SpottedShot(e, cell), true);
             else if (_run == null) { Sfx.I?.Sting(); Play(Breath(0.45f, 0.55f), false); }
         }
 
@@ -302,7 +303,7 @@ namespace MazeRunner
             Sfx.Vibrate();
             float from = fov;
             // The first time in each world the film stops and introduces her properly.
-            int who = Mathf.Clamp(_lv.Cfg.ThemeIndex, 0, 3); bool introduce = Director.Once("card" + who);
+            int who = e.Boss ? 4 : Mathf.Clamp(_lv.Cfg.ThemeIndex, 0, 3); bool introduce = Director.Once("card" + who);
             if (introduce)
             {
                 for (float t = 0; t < 0.42f; t += Flow.RealDelta)

@@ -51,6 +51,8 @@ namespace MazeRunner
         public bool Hold { get => _hold; set { _hold = value; if (Player != null) Player.Hold = value; } }
         bool _hold;
         public IReadOnlyList<Enemy> Enemies => _enemies;
+        Enemy _keeper; float _toll; bool _rush;
+        const float RushInterval = 4f, RushWalk = 3.3f;
         public Color ExitColor { get; private set; }
         /// <summary>0..1 how much danger the runner is in right now.</summary>
         public float Fear { get; private set; }
@@ -168,15 +170,16 @@ namespace MazeRunner
                     return score + (float)_rng.NextDouble() * 2f;
                 }, new HashSet<Vector2Int> { Maze.Start, Maze.Exit });
                 enemyCells.Add(cell);
-                var enemy = Enemy.Spawn(transform, cell, Maze, Player, Cfg, theme, Cfg.Seed + i * 31);
+                var enemy = Enemy.Spawn(transform, cell, Maze, Player, Cfg, theme, Cfg.Seed + i * 31, Cfg.Boss && i == 0);
                 enemy.Level = this;
+                if (enemy.Boss) _keeper = enemy;
                 enemy.StartedChase += OnSpotted;
                 enemy.LostPlayer += OnLost;
                 _enemies.Add(enemy);
             }
 
             // Generous time limit from the real route length; par rewards a confident run.
-            Cfg.TimeLimit = Round5(22f + pathCells * 1.9f + (Cfg.Enemies > 0 ? 8f : 0f) + Maze.Wheels.Count * 5f);
+            Cfg.TimeLimit = Round5(22f + pathCells * 1.9f + (Cfg.Enemies > 0 ? 8f : 0f) + Maze.Wheels.Count * 5f + (Cfg.Boss ? 20f : 0f));
             Cfg.ParTime = Round5(8f + pathCells * 1.05f + Maze.Wheels.Count * 3f);
         }
 
@@ -225,6 +228,7 @@ namespace MazeRunner
                     TimeLeft -= Time.deltaTime;
                     Record();
                     TickShift();
+                    Toll();
                     CheckSlip();
                     CheckPickups();
                     CheckEnemies();
@@ -274,7 +278,7 @@ namespace MazeRunner
             Player.Torch.Threat = near != null ? near.transform : null;
             Sfx.I?.SetTension(Fear);
             bool chased = false; foreach (var e in _enemies) chased |= e.Chasing && !e.Frozen;
-            Music.I?.Mix(Fear, Mathf.Clamp01(Player.Velocity.magnitude / 4f), chased, TimeLeft < 12f);
+            Music.I?.Mix(Fear, Mathf.Clamp01(Player.Velocity.magnitude / 4f), chased, TimeLeft < 12f || _rush);
             _rig.Tighten = Fear * 0.55f;
             var fx = ScreenFx.I;
             if (fx != null)
@@ -453,6 +457,7 @@ namespace MazeRunner
                 if (d < nearest) { nearest = d; heart = c; }
                 applied++;
             }
+            if (_keeper != null) _toll = WheelRig.TurnTime + 0.12f; // she answers when the last bolt has fallen
             if (applied > 0)
             {
                 Sfx.I?.Shift();
@@ -470,6 +475,30 @@ namespace MazeRunner
                     _cinema.Slip(MazeView.EdgeCenter(slipped.Value));
                 }
             }
+        }
+
+        // ── the Keeper of Hours ─────────────────────────────────────────────────
+        /// <summary>Every strike tells her where you are; where you go afterwards is up to you.</summary>
+        void Toll()
+        {
+            if (_toll <= 0f) return;
+            _toll -= Time.deltaTime;
+            if (_toll > 0f || _keeper == null) return;
+            _keeper.Hear(Player.Cell);
+            if (Vector3.Distance(_keeper.transform.position, Player.transform.position) < 14f) Sfx.I?.Hiss();
+        }
+
+        /// <summary>The winding key is out: the clock runs wild and the way back is a race.</summary>
+        void Rush()
+        {
+            _rush = true;
+            Cfg.ShiftInterval = RushInterval; Cfg.EnemySpeed = Mathf.Max(Cfg.EnemySpeed, RushWalk);
+            if (_pending == null) _shiftTimer = Mathf.Min(_shiftTimer, RushInterval);
+            Music.I?.Enter(Cfg.ThemeIndex, RushInterval, Cfg.Level % 2);
+            Music.I?.Slam(1f);
+            Sfx.I?.Growl(); Sfx.I?.Boom();
+            _rig.Shake(0.45f); MazeLight.I.Shock(Player.transform.position, 0.3f);
+            foreach (var e in _enemies) e.Hear(Player.Cell);
         }
 
         bool Blocked(Edge e)
@@ -515,7 +544,8 @@ namespace MazeRunner
                     HasKey = true;
                     Sfx.I?.Key();
                     if (!_cinema.GateOpens(Gate)) Gate.SetOpen(true);
-                    Toast?.Invoke(Loc.Get("got_key"));
+                    if (Cfg.Boss) Rush();
+                    Toast?.Invoke(Loc.Get(Cfg.Boss ? "boss_rush" : "got_key"));
                     break;
                 case PickupKind.Hourglass:
                     TimeLeft += HourglassBonus;
@@ -569,6 +599,7 @@ namespace MazeRunner
             if (Cfg.IsSpecial) return;
             var prev = Cfg.Level > 0 ? LevelConfig.For(Cfg.Chapter, Cfg.Level - 1) : null;
             string key = null;
+            if (Cfg.Boss) { Toast?.Invoke(Loc.Get("hint_boss")); return; }
             if (Cfg.Chapter == LevelConfig.ClockChapter && Cfg.Level == 0) { Toast?.Invoke(Loc.Get("hint_wheel")); return; }
             if (Cfg.Chapter == 0 && Cfg.Level == 0) key = "hint_move";
             else if (Cfg.NeedKey && (prev == null || !AnyKeyBefore())) key = "hint_key";
@@ -601,7 +632,8 @@ namespace MazeRunner
                 StarExit = true, StarPar = Elapsed <= Cfg.ParTime, StarShards = ShardsGot >= ShardsTotal,
             };
             _result.NewBest = Save.Record(Cfg, _result.Stars, Elapsed);
-            if (Music.I != null) { Music.I.Calm(1f, 0.6f); Music.I.Hold = 0f; Music.I.Slam(0.5f); }
+            if (Music.I != null) { Music.I.Calm(1f, Cfg.Boss ? 0f : 0.6f); Music.I.Hold = 0f; Music.I.Slam(Cfg.Boss ? 1f : 0.5f); }
+            if (Cfg.Boss) foreach (var e in _enemies) e.Freeze(99f); // the clock has stopped, and so has everyone who lived by it
             CalmDown();
             _endTimer = _cinema.Escaped(Gate);
             Changed?.Invoke();

@@ -94,6 +94,7 @@ namespace MazeRunner.Dev
                     case "wheels": Debug.Log($"[MR] wheel turns {WheelRig.Turns} faults {WheelRig.Faults}"); break;
                     case "shifts": { var lv = App.I.World.Level; int n = int.Parse(a[1]); var rng = new System.Random(3); for (int i = 0; i < n && lv != null; i++) { var w = lv.Maze.Wheels[rng.Next(lv.Maze.Wheels.Count)]; lv.Player.Teleport(MazeView.CellCenter(w.Center) + new Vector3((float)rng.NextDouble() * 13f - 6.5f, 0, (float)rng.NextDouble() * 13f - 6.5f)); lv.DevTimeLeft(99f); foreach (var en in lv.Enemies) en.Freeze(1.05f); lv.DevShiftIn(0.05f); yield return new WaitForSeconds(1.15f); } break; }
                     case "level": Debug.Log($"[MR] music level {Music.Level:F2} paused {Flow.Paused}"); break;
+                    case "wary": Wary = a[1] == "1"; break;
                     case "trace": Music.Trace = true; break;
                     case "real": { float until = Time.realtimeSinceStartup + F(a[1]); while (Time.realtimeSinceStartup < until) { PlayerController.BotInput = Steer(App.I.World.Level); yield return null; } PlayerController.BotInput = null; break; }
                     case "next": App.I.PlayNext(); break;
@@ -197,7 +198,8 @@ namespace MazeRunner.Dev
             var canvas = App.I.Canvas.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = cam;
-            canvas.planeDistance = Mathf.Max(0.35f, cam.nearClipPlane * 1.2f);
+            // Same canvas scale at any lens: text meshes vanish when a long lens shrinks the plane to nothing.
+            canvas.planeDistance = Mathf.Max(0.35f, cam.nearClipPlane * 1.2f) * Mathf.Max(1f, 0.577f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
         }
 
         void Shot(string name)
@@ -267,6 +269,43 @@ namespace MazeRunner.Dev
             Debug.Log($"[MR] botescape done: best={Save.D.EscapeBest}");
         }
 
+        public static bool Wary = true;
+        static Vector2Int _stepFrom, _step; static float _stepAt = -9f;
+
+        /// <summary>Plays like a person: goes round spiders, backs off when one is close. No dash, no crystal on purpose.</summary>
+        static Vector2Int Careful(LevelController lv, Vector2Int cell, Vector2Int goal)
+        {
+            if (cell == _stepFrom && Mathf.Abs(Time.time - _stepAt) < 0.12f) return _step;
+            var m = lv.Maze; _stepFrom = cell; _stepAt = Time.time;
+            var near = new int[m.W, m.H];
+            for (int x = 0; x < m.W; x++) for (int y = 0; y < m.H; y++) near[x, y] = 99;
+            foreach (var e in lv.Enemies)
+            {
+                if (e.Frozen) continue;
+                var d = MazePath.Distances(m, e.Cell);
+                for (int x = 0; x < m.W; x++) for (int y = 0; y < m.H; y++) if (d[x, y] >= 0) near[x, y] = Mathf.Min(near[x, y], d[x, y]);
+            }
+            float Cost(Vector2Int c) { int n = near[c.x, c.y]; return 1f + (n <= 1 ? 80f : n == 2 ? 40f : n == 3 ? 16f : n == 4 ? 6f : n == 5 ? 2f : 0f); }
+            var best = new float[m.W, m.H];
+            for (int x = 0; x < m.W; x++) for (int y = 0; y < m.H; y++) best[x, y] = 1e9f;
+            var q = new Queue<Vector2Int>(); best[goal.x, goal.y] = 0f; q.Enqueue(goal);
+            while (q.Count > 0)
+            {
+                var c = q.Dequeue(); float b = best[c.x, c.y] + Cost(c);
+                foreach (var d in DirExt.All) if (m.CanMove(c, d)) { var n = c + d.Delta(); if (b < best[n.x, n.y] - 0.01f) { best[n.x, n.y] = b; q.Enqueue(n); } }
+            }
+            _step = cell; float s = 1e9f; int here = near[cell.x, cell.y];
+            foreach (var d in DirExt.All)
+            {
+                if (!m.CanMove(cell, d)) continue;
+                var n = cell + d.Delta(); int k = near[n.x, n.y];
+                float v = Cost(n) + best[n.x, n.y] + (here <= 3 && k < here ? 500f : 0f);
+                if (v < s) { s = v; _step = n; }
+            }
+            if (here > 3 && near[_step.x, _step.y] <= 2) _step = cell; // let it pass
+            return _step;
+        }
+
         static Vector2 Steer(LevelController lv)
         {
             if (lv == null || lv.Player == null || lv.Player.Riding) return Vector2.zero;
@@ -282,9 +321,10 @@ namespace MazeRunner.Dev
                 target = goal == m.Exit ? lv.Gate.Threshold + lv.Gate.Outward * 2f : MazeView.CellCenter(goal);
             else
             {
-                var path = MazePath.Find(m, cell, goal);
-                if (path == null || path.Count < 2) return Vector2.zero;
-                var next = MazeView.CellCenter(path[1]);
+                Vector2Int step;
+                if (Wary && lv.Enemies.Count > 0) step = Careful(lv, cell, goal);
+                else { var path = MazePath.Find(m, cell, goal); if (path == null || path.Count < 2) return Vector2.zero; step = path[1]; }
+                var next = MazeView.CellCenter(step);
                 var here = MazeView.CellCenter(cell);
                 // Stay near the corridor centre line while turning.
                 var axis = next - here;

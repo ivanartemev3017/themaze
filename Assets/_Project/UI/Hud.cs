@@ -16,7 +16,7 @@ namespace MazeRunner
         Image _timerBg, _key, _arrowImg, _shiftBar, _shiftBarBg;
         readonly List<Image> _shards = new();
         readonly Queue<string> _toasts = new();
-        float _toastBusy;
+        float _toastBusy; GameObject _toast;
         int _lastShards = -1;
         bool _lastKey;
         Image _dashFill, _dashIcon; RectTransform _dash;
@@ -218,7 +218,9 @@ namespace MazeRunner
             if (_toastBusy > 0f) { _toastBusy -= Time.unscaledDeltaTime; return; }
             if (_toasts.Count == 0) return;
             var text = _toasts.Dequeue();
+            if (_toast != null) Destroy(_toast); // slow motion may have left the old one hanging
             var p = Panel(_toastRoot, "Toast", new Color(0, 0, 0, 0.72f), false);
+            _toast = p.gameObject;
             var tmp = Text(p.transform, text, 40, Ink);
             tmp.rectTransform.Fill(18);
             float width = Mathf.Min(1200f, tmp.GetPreferredValues(text, 1160f, 100f).x + 80f);

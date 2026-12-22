@@ -39,7 +39,7 @@ namespace MazeRunner
                 var levelGo = new GameObject("Level");
                 levelGo.transform.SetParent(go.transform, false);
                 w.Level = levelGo.AddComponent<LevelController>();
-                Music.I?.Enter(cfg.ThemeIndex, cfg.ShiftInterval);
+                Music.I?.Enter(cfg.ThemeIndex, cfg.ShiftInterval, cfg.Level % 2);
                 w.Level.Setup(cfg, w.Maze, w.View, rig, w.Theme);
             }
             return w;

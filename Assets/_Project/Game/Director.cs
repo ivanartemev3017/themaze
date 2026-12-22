@@ -47,6 +47,8 @@ namespace MazeRunner
             return true;
         }
 
+        public static bool Seen(string id) => Save.D.Once != null && Save.D.Once.Contains(id);
+
         /// <summary>For things that happen once in a lifetime. The flag lives in the save.</summary>
         public static bool Once(string id)
         {

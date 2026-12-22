@@ -14,7 +14,7 @@ namespace MazeRunner
         enum State { Patrol, Chase, Search }
 
         /// <summary>Widest leg-to-leg size. The clear corridor is 3.05 m between pillars.</summary>
-        const float BodySpan = 2.0f;
+        const float BodySpan = 2.0f, BossSpan = 2.5f;
         const float Tow = 0.42f;          // distance from the head point back to the body centre
         const float TurnSpeed = 460f;
 
@@ -22,7 +22,10 @@ namespace MazeRunner
         public Vector2Int Next { get; private set; }
         public bool Chasing => _state == State.Chase;
         /// <summary>Chasing, or still searching the place where it last saw the runner.</summary>
-        public bool Hunting => _state != State.Patrol;
+        public bool Hunting => _state == State.Chase || (_state == State.Search && !_heard);
+        /// <summary>The Keeper of Hours: knows where the runner stood at the last strike of the clock.</summary>
+        public bool Boss { get; private set; }
+        bool _heard;
         public bool Frozen => _frozen > 0f;
         public Vector3 HeadPos => _body.position + _facing * 0.55f + Vector3.up * (0.62f + _rear * 0.55f);
         public Vector3 Facing => _facing;
@@ -48,19 +51,19 @@ namespace MazeRunner
         AudioSource _legs;
         readonly List<Transform> _eyeQuads = new();
 
-        static readonly Color HaloIdle = new(1f, 0.16f, 0.04f, 0.16f), HaloChase = new(1f, 0.08f, 0.02f, 0.75f), HaloFrozen = new(0.3f, 0.75f, 1f, 0.9f);
+        static readonly Color HaloIdle = new(1f, 0.16f, 0.04f, 0.16f), HaloChase = new(1f, 0.08f, 0.02f, 0.75f), HaloFrozen = new(0.3f, 0.75f, 1f, 0.9f), HaloHeard = new(1f, 0.55f, 0.10f, 0.6f);
 
         public event System.Action<Enemy> StartedChase;
         public event System.Action<Enemy> LostPlayer;
 
-        public static Enemy Spawn(Transform parent, Vector2Int cell, MazeData m, PlayerController player, LevelConfig cfg, ThemeAssets theme, int seed)
+        public static Enemy Spawn(Transform parent, Vector2Int cell, MazeData m, PlayerController player, LevelConfig cfg, ThemeAssets theme, int seed, bool boss = false)
         {
             var bank = AssetBank.I;
             var go = new GameObject("Spider");
             go.transform.SetParent(parent, false);
             go.transform.position = MazeView.CellCenter(cell);
             var e = go.AddComponent<Enemy>();
-            e._m = m; e._player = player; e._cfg = cfg; e._rng = new System.Random(seed);
+            e._m = m; e._player = player; e._cfg = cfg; e._rng = new System.Random(seed); e.Boss = boss;
             e.Cell = e.Next = cell;
 
             e._body = new GameObject("Body").transform;
@@ -74,7 +77,7 @@ namespace MazeRunner
             var halo = new GameObject("Halo");
             halo.transform.SetParent(e._body, false);
             halo.transform.localPosition = Vector3.up * 0.05f;
-            halo.AddComponent<MeshFilter>().sharedMesh = MeshKit.FlatQuad(3.0f, 3.0f);
+            halo.AddComponent<MeshFilter>().sharedMesh = MeshKit.FlatQuad(boss ? 3.9f : 3.0f, boss ? 3.9f : 3.0f);
             var hr = halo.AddComponent<MeshRenderer>();
             e._halo = new Material(bank.Glow);
             e._halo.SetFloat("_Shape", 0);
@@ -108,6 +111,7 @@ namespace MazeRunner
             _skin.SetColor("_BaseColor", theme.EnemyTint);
             _skin.SetColor("_Rim", theme.EnemyRim);
             if (theme.EnemyTex != null) _skin.SetTexture("_BaseMap", theme.EnemyTex);
+            if (Boss) { _skin.SetColor("_BaseColor", new Color(1.5f, 1.02f, 0.42f)); _skin.SetColor("_Rim", new Color(1.5f, 0.92f, 0.26f)); } // black iron edged with gold
             if (bank.WallShadow != null) _shadow = new Material(bank.WallShadow);
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
@@ -159,7 +163,7 @@ namespace MazeRunner
             }
             var size = max - min;
             if (size.x <= 0f || size.x > 1e8f) { model.localScale = Vector3.one * 0.5f; return; }
-            float k = BodySpan / Mathf.Max(size.x, size.z);
+            float k = (Boss ? BossSpan : BodySpan) / Mathf.Max(size.x, size.z);
             model.localScale *= k;
             var centre = (min + max) * 0.5f;
             model.localPosition = new Vector3(-centre.x * k, -min.y * k, -centre.z * k);
@@ -192,6 +196,14 @@ namespace MazeRunner
         void OnDestroy() { if (_m != null) _m.WallChanged -= OnWallChanged; }
 
         public void Freeze(float seconds) => _frozen = seconds;
+
+        /// <summary>The clock has struck: she goes to where the runner stands right now, at a walk. Walls and turning floors can still stop her.</summary>
+        public void Hear(Vector2Int at)
+        {
+            if (_state == State.Chase || (_state == State.Search && !_heard)) return; // eyes before ears
+            _state = State.Search; _heard = true; _lastSeen = at; _path = null;
+            if (_frozen <= 0f) Rear(0.45f, 0.6f);
+        }
 
         /// <summary>Threat pose: front legs up, for <paramref name="seconds"/> of wall-clock time.</summary>
         public void Rear(float seconds, float amount = 1f) { _rearTarget = amount; _rearUntil = Time.unscaledTime + seconds; }
@@ -342,7 +354,7 @@ namespace MazeRunner
             }
             float b = 1f - Mathf.Exp(-6f * dt);
             if (_skin != null) _skin.SetFloat("_Freeze", Mathf.Lerp(_skin.GetFloat("_Freeze"), ice ? 1f : 0f, b));
-            _halo.SetColor("_Color", Color.Lerp(_halo.GetColor("_Color"), ice ? HaloFrozen : chase ? HaloChase : HaloIdle, b));
+            _halo.SetColor("_Color", Color.Lerp(_halo.GetColor("_Color"), ice ? HaloFrozen : chase ? HaloChase : _heard && _state == State.Search ? HaloHeard : HaloIdle, b));
             float pulse = 1f + 0.25f * Mathf.Sin(Time.unscaledTime * 9f);
             float eye = ice ? 0.4f : _puppet || chase ? 6.5f * pulse : 3.2f;
             _eyes.SetColor("_Color", ice ? new Color(0.3f, 0.7f, 1f, eye) : new Color(1f, 0.07f, 0.02f, eye * 0.6f));
@@ -407,7 +419,7 @@ namespace MazeRunner
             if (CanSee(pc))
             {
                 bool fresh = _state != State.Chase;
-                _state = State.Chase;
+                _state = State.Chase; _heard = false;
                 _lastSeen = pc;
                 _lost = 0f;
                 _path = null;
@@ -443,7 +455,7 @@ namespace MazeRunner
                 case State.Chase:
                     return StepToward(_player.Cell, replan: true);
                 case State.Search:
-                    if (Cell == _lastSeen) { _state = State.Patrol; _path = null; LostPlayer?.Invoke(this); break; }
+                    if (Cell == _lastSeen) { bool saw = !_heard; _state = State.Patrol; _heard = false; _path = null; if (saw) LostPlayer?.Invoke(this); break; }
                     return StepToward(_lastSeen, replan: false);
             }
 

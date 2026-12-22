@@ -125,13 +125,17 @@ const rr = {}; const hit = re => { const k = re.source, a = rr[k] || (rr[k] = { 
 const note = (st, ins, midi, t, o = {}) => { const [n, d] = I[ins](midi); st.add(n, t, { ...o, semi: d + (o.semi || 0) }); };
 const BD = v => hit(new RegExp(`^BDrumNewhit_v${v}_`)), TM = (d, v) => hit(new RegExp(`^Timpani${d}_Hit_v${v}_`));
 
-function world(name, bpm, bars, compose) {
+/** variant 'b' is a second piece of the same world, played over the drums and the hit of the first one. */
+function world(name, bpm, bars, compose, variant) {
+  if (variant) name += '_' + variant;
   if (ONLY && ONLY !== name) return;
   seed = 7; const beat = 60 / bpm, n = Math.round(bars * 4 * beat * R), S = { bed: new Stem(n), pulse: new Stem(n), drums: new Stem(n), peak: new Stem(n) };
   const at = (bar, b) => (bar * 4 + b) * beat, hum = () => (rnd() - 0.5) * 0.008;
   const conf = compose(S, at, beat, hum, bars);
   const lv = { bed: 0.105, pulse: 0.125, drums: 0.15, peak: 0.115 };
+  if (variant) delete S.drums;
   for (const k in S) { S[k].hall(conf.size, conf.decay, conf.damp, conf.wet).master(lv[k]); S[k].save(path.join(OUT, `mus_${name}_${k}.wav`), k === 'pulse' || k === 'drums'); }
+  if (variant) { console.log(name, bpm, 'bpm', (n / R).toFixed(2) + 's'); return; }
   const h = new Stem(Math.round(3.2 * R)); conf.slam(h); h.hall(conf.size, conf.decay, conf.damp, conf.wet);
   for (let i = 0; i < h.n; i++) { const f = Math.min(1, (h.n - i) / (0.8 * R)); h.l[i] *= f; h.r[i] *= f; } // hall wraps: fade the tail
   h.master(0.2, 0.95).save(path.join(OUT, `mus_${name}_hit.wav`), true);
@@ -254,3 +258,98 @@ world('clock', 120, 16, (S, at, beat, hum, bars) => {
   }
   return { size: 1.35, decay: 0.83, damp: 0.34, wet: 0.95, slam: h => { h.add(BD(7), 0, { g: 1 }); h.add('TB_hit_G4_v4_rr1', 0, { g: 0.55, semi: -22, send: 0.7 }); h.add('Anvil_Hit1_v3_Sum', 0, { g: 0.4, semi: -10, send: 0.6 }); h.add('gongHit_mf', 0, { g: 0.3, semi: -7 }); note(h, 'bSus', 33, 0, { g: 0.8, len: 1, rel: 0.9 }); } };
 });
+
+// ── second pieces ─────────────────────────────────────────────────────────
+// Stone B: the hunted one. Cellos run in threes against the bar, a bassoon calls from below, breath on every turn.
+world('stone', 96, 16, (S, at, beat, hum, bars) => {
+  const roots = [38, 38, 36, 36, 34, 34, 33, 33, 38, 38, 41, 41, 43, 43, 33, 33], minor = { 38: 1, 43: 1 };
+  const call = [[0, 1, 50, 2.6], [1, 0, 53, 1.8], [1, 2, 52, 5], [4, 1, 50, 2.6], [5, 0, 46, 1.8], [5, 2, 45, 6], [8, 1, 50, 2.6], [9, 0, 57, 1.8], [9, 2, 53, 5], [12, 1, 55, 2.6], [13, 0, 53, 1.8], [13, 2, 52, 7]];
+  for (const [b, q, m, len] of call) note(S.bed, 'reed', m, at(b, q), { g: 0.36, len: beat * len * 0.95, a: 0.14, rel: 0.6, lp: 1500, send: 0.9, pan: 0.2 });
+  for (let b = 0; b < bars; b++) {
+    const r = roots[b], th = minor[r] ? 3 : 4;
+    if (b % 2 === 0) { note(S.bed, 'bSus', r - (r > 36 ? 12 : 0), at(b, 0), { g: 0.8, len: beat * 7.4, a: 0.7, rel: 1.4, lp: 700 }); note(S.bed, 'cSoft', r + 12, at(b, 0), { g: 0.4, len: beat * 7, a: 1.4, rel: 1.6, pan: -0.35, lp: 2000 }); note(S.bed, 'cSoft', r + 12 + th, at(b, 4), { g: 0.3, len: beat * 3.4, a: 1.2, rel: 1.4, pan: 0.35, lp: 2000 }); }
+    if (b % 4 === 2) S.bed.breath(at(b, 0), beat * 2, 0.34, 1, -0.3, 0.8); if (b % 4 === 3) S.bed.breath(at(b, 0), beat * 2.4, 0.36, -1, 0.3, 0.8);
+    for (let i = 0; i < 16; i++) {
+      const t = at(b, i / 4) + hum(), a = i < 12 ? i % 3 === 0 : i % 2 === 0;
+      const m = i < 12 ? [0, 12, 7][i % 3] : [0, 7, 12, 7 + (b % 2)][i - 12];
+      note(S.pulse, 'cSpic', r + 12 + (a && i === 9 ? th : m), t, { g: a ? 0.9 : 0.36, len: 0.14, rel: 0.07, pan: 0.15, send: 0.18 });
+      if (a) note(S.pulse, 'bSpic', r, t, { g: 0.8, len: 0.18, rel: 0.09, pan: -0.1, send: 0.14 });
+      if (i % 4 === 2) S.pulse.add(hit(/^LogDrumLo_MedM_v[12]/), t, { g: 0.3, semi: -2, pan: -0.35, send: 0.4 });
+    }
+    S.pulse.breath(at(b, 1.5), 0.18, 0.5, 1, -0.25); S.pulse.breath(at(b, 2.5), 0.26, 0.6, -1, 0.25);
+    for (let i = 0; i < 16; i++) note(S.peak, 'vSpic', r + 24 + (i < 12 ? [12, 7, th][i % 3] : [12, 7, th, 0][i - 12]), at(b, i / 4) + hum(), { g: i % 3 ? 0.36 : 0.62, len: 0.12, rel: 0.06, pan: -0.25, send: 0.25 });
+    note(S.peak, 'cSus', r + 12 + (b % 2 ? th : 7), at(b, 0), { g: 0.85, len: beat * 2.3, a: 0.02, rel: 0.4, send: 0.4 }); note(S.peak, 'cSus', r + 12, at(b, 2.25), { g: 0.85, len: beat * 1.6, a: 0.02, rel: 0.4 });
+    if (b % 4 === 0) { S.peak.add('cymbal-crash1_mf_rr1', at(b, 0), { g: 0.32, send: 0.3 }); note(S.peak, 'vnTrem', b === 12 ? 74 : 69, at(b, 0), { g: 0.3, len: beat * 14, a: 2.4, rel: 1.2, pan: 0.4 }); }
+    if (b % 8 === 7) S.peak.add('Timpani1_Roll_v5_rr1_Sum', at(b, 1), { g: 0.7, len: beat * 3, a: beat * 2.6, rel: 0.05 });
+  }
+  return { size: 1.25, decay: 0.82, damp: 0.42, wet: 0.95 };
+}, 'b');
+
+// Sewers B: a heart under water. Two soft knocks, a long wait, and something answering from the next pipe.
+world('sewer', 84, 16, (S, at, beat, hum, bars) => {
+  const roots = [36, 36, 36, 36, 34, 34, 36, 36, 36, 36, 37, 37, 32, 32, 31, 31];
+  for (let b = 0; b < bars; b++) {
+    const r = roots[b];
+    if (b % 2 === 0) { note(S.bed, 'bSus', r - 12, at(b, 0), { g: 0.9, len: beat * 7.4, a: 1.1, rel: 1.5, lp: 380 }); note(S.bed, 'cSoft', r + 7, at(b, 2), { g: 0.22, len: beat * 5.2, a: 1.8, rel: 1.6, lp: 900, pan: -0.4 }); }
+    if (b % 4 === 0) S.bed.add(hit(/^susCymb1-bow-[13]/), at(b, 2), { g: 0.2, semi: -17, a: 0.8, rel: 1.6, send: 0.9, pan: 0.5 });
+    if (b % 4 === 3) S.bed.add(hit(/^BrakeDrum1_Hammer_v1/), at(b, 1.5), { g: 0.12, semi: -16, send: 1.8, pan: 0.6 }), S.bed.add(hit(/^BrakeDrum1_Hammer_v1/), at(b, 3), { g: 0.09, semi: -19, send: 2, pan: -0.7 }); // the answer
+    if (b % 8 === 5) S.bed.add(hit(/^bassdrum_rub[1-4]/), at(b, 0), { g: 0.5, semi: -8, a: 0.5, rel: 1, send: 0.8 });
+    for (let k = 0; k < 2; k++) S.bed.add('Triangle3-Hit_v1_rr1_Sum', at(b, rnd() * 4), { g: 0.05 + 0.05 * rnd(), semi: -6 + Math.floor(rnd() * 9), len: 0.09, rel: 0.05, pan: rnd() * 1.6 - 0.8, send: 2.4 });
+    for (const [i, g, v] of [[0, 1, 5], [1, 0.6, 5], [10, 0.9, 5], [11, 0.5, 5]]) S.pulse.add(BD(v), at(b, i / 4), { g: g * 0.8, semi: -8, lp: 420, send: 0.3 }); // the heart
+    for (const [i, d, g] of [[0, 0, .9], [2, 0, .4], [4, 6, .55], [6, 0, .4], [8, 0, .8], [10, 1, .6], [12, 0, .4], [13, -1, .6], [15, 1, .45]]) { note(S.pulse, 'bSpic', r - 12 + d, at(b, i / 4) + hum(), { g, len: 0.22, rel: 0.1, lp: 1300 }); if (i % 4 === 0) note(S.pulse, 'cSpic', r + d, at(b, i / 4) + hum(), { g: g * 0.55, len: 0.15, rel: 0.08, lp: 2200, pan: 0.25 }); }
+    for (const i of [5, 7, 14]) S.pulse.add(hit(/^LogDrumLo_MedM_v[12]/), at(b, i / 4) + hum(), { g: 0.45, semi: -11, pan: -0.45, send: 0.8 });
+    for (let i = 0; i < 16; i++) if (i % 4 !== 3) note(S.peak, 'cSpic', r + 12 + [0, 1, 0, 0, 6, 7, 6, 0, 0, 1, 0, 0, 7, 6, 1, 0][i], at(b, i / 4) + hum(), { g: i % 4 ? 0.36 : 0.62, len: 0.12, rel: 0.07, pan: -0.2 });
+    if (b % 2 === 0) { note(S.peak, 'cSus', r + 12, at(b, 0), { g: 0.85, len: beat * 1.8, a: 0.03, rel: 0.5 }); note(S.peak, 'cSus', r + 18, at(b, 2), { g: 0.8, len: beat * 1.8, a: 0.03, rel: 0.5 }); note(S.peak, 'cSus', r + 13, at(b, 4), { g: 0.9, len: beat * 3.4, a: 0.03, rel: 0.7 }); }
+    if (b % 4 === 0) note(S.peak, 'vnTrem', b % 8 ? 72 : 73, at(b, 0), { g: 0.28, len: beat * 14, a: 3, rel: 1 });
+    if (b % 4 === 2) S.peak.add(hit(/^BrakeDrum1_Hammer_v3/), at(b, 0), { g: 0.4, semi: -12, send: 0.9 });
+    if (b % 8 === 7) S.peak.add('susCymb1-cresc-Median_v1', at(b, 0), { g: 0.4, len: beat * 4, rel: 0.05, semi: -5 });
+  }
+  return { size: 1.5, decay: 0.86, damp: 0.30, wet: 1.05 };
+}, 'b');
+
+// Sands B: a flute at noon. The drum limps, the shadow of the tune walks an octave below it.
+world('sands', 104, 16, (S, at, beat, hum, bars) => {
+  const roots = [38, 38, 38, 38, 43, 43, 38, 38, 39, 39, 39, 39, 36, 36, 38, 38];
+  const line = [[0, 2, 74, 1.4], [0, 3.5, 75, 0.7], [1, 0.5, 74, 5], [3, 0, 78, 0.9], [3, 1, 75, 0.9], [3, 2, 74, 1.8], [4, 2, 79, 2.6], [5, 1, 78, 1], [5, 2, 75, 1], [5, 3, 74, 5], [8, 1, 75, 1.8], [8, 3, 79, 1], [9, 0, 78, 4], [10, 2, 75, 1], [10, 3, 74, 4], [12, 1, 72, 2], [12, 3, 75, 1], [13, 0, 74, 9]];
+  for (const [b, q, m, len] of line) { note(S.bed, 'flute', m, at(b, q), { g: 0.3, len: beat * len * 0.95, a: 0.08, rel: 0.5, send: 0.9, pan: 0.25 }); if (len > 1.5) note(S.bed, 'reed', m - 24, at(b, q + 0.25), { g: 0.26, len: beat * len * 0.8, a: 0.2, rel: 0.7, lp: 1300, send: 0.8, pan: -0.3 }); }
+  for (let b = 0; b < bars; b++) {
+    const r = roots[b];
+    if (b % 2 === 0) { note(S.bed, 'bSus', r - 12, at(b, 0), { g: 0.6, len: beat * 7.4, a: 0.7, rel: 1.2, lp: 560 }); note(S.bed, 'cTrem', r + 12, at(b, 1), { g: 0.12, len: beat * 6, a: 2, rel: 1.4, lp: 1500, pan: 0.35 }); }
+    for (const [i, k] of [[0, 'D'], [3, 'T'], [6, 'D'], [8, 'D'], [10, 'T'], [12, 'T'], [2, 't'], [5, 't'], [9, 't'], [13, 't'], [14, 't']]) {
+      const t = at(b, i / 4) + hum();
+      if (k === 'D') S.pulse.add(hit(/^Tumba-HitN_v3/), t, { g: i ? 0.75 : 1, semi: -6, send: 0.2 }); else if (k === 'T') S.pulse.add(hit(/^Quinto-HitN_v3/), t, { g: 0.6, semi: 1, pan: -0.25, send: 0.25 }); else S.pulse.add(hit(/^Quinto-Tap1/), t, { g: 0.36, semi: 2, pan: -0.35, send: 0.25 });
+    }
+    for (let i = 1; i < 16; i += 2) if (rnd() < 0.55) S.pulse.add(hit(/^Conga-Tap1/), at(b, i / 4) + hum(), { g: 0.2, semi: 7, pan: 0.4 });
+    for (const [i, d] of [[0, 0], [3, 0], [6, 1], [8, 0], [12, 4], [14, 1]]) note(S.pulse, i % 4 ? 'cSpic' : 'bSpic', r - (i % 4 ? 0 : 12) + d, at(b, i / 4), { g: 0.62, len: 0.2, rel: 0.1, lp: 1700 });
+    if (b % 4 === 3) S.pulse.breath(at(b, 2.5), 0.3, 0.45, -1, -0.3);
+    for (let i = 0; i < 16; i++) note(S.peak, 'vSpic', r + 24 + [0, 4, 5, 4, 7, 5, 4, 1, 0, 1, 4, 5, 4, 1, 0, -2][i], at(b, i / 4) + hum(), { g: i % 4 ? 0.4 : 0.66, len: 0.12, rel: 0.06, pan: i % 2 ? -0.25 : 0.25 });
+    if (b % 2 === 0) { note(S.peak, 'cSus', r + 12, at(b, 0), { g: 0.85, len: beat * 1.4, a: 0.02, rel: 0.4 }); note(S.peak, 'cSus', r + 16, at(b, 1.5), { g: 0.8, len: beat * 2.4, a: 0.02, rel: 0.4 }); note(S.peak, 'cSus', r + 13, at(b, 4), { g: 0.85, len: beat * 3.4, a: 0.02, rel: 0.6 }); }
+    if (b % 4 === 0) { note(S.peak, 'vnTrem', 74, at(b, 0), { g: 0.3, len: beat * 14, a: 2, rel: 1 }); S.peak.add('cymbal-crash1_mf_rr1', at(b, 0), { g: 0.3 }); }
+  }
+  return { size: 1.05, decay: 0.76, damp: 0.5, wet: 0.8 };
+}, 'b');
+
+// Clockwork B: three gears of different size. The figure takes six teeth, the bar has sixteen; the tower sings above.
+world('clock', 120, 16, (S, at, beat, hum, bars) => {
+  const roots = [33, 33, 28, 28, 29, 29, 28, 28, 33, 33, 38, 38, 29, 29, 28, 28], minor = { 33: 1, 38: 1 };
+  const bell = [[0, 0, 57], [1, 0, 64], [2, 0, 59], [3, 2, 56], [4, 0, 60], [5, 0, 65], [6, 0, 64], [7, 2, 59], [8, 0, 57], [9, 0, 60], [10, 0, 65], [11, 2, 62], [12, 0, 60], [13, 0, 57], [14, 0, 59], [15, 0, 56]];
+  for (const [b, q, m] of bell) S.bed.add('TB_hit_G4_v4_rr1', at(b, q), { g: 0.24, semi: m - 67, send: 0.9, pan: b % 2 ? -0.25 : 0.25 });
+  for (let b = 0; b < bars; b++) {
+    const r = roots[b], th = minor[r] ? 3 : 4, fig = [0, 7, 12, 12 + th, 12, 7];
+    if (b % 2 === 0) { note(S.bed, 'bSus', r, at(b, 0), { g: 0.8, len: beat * 7.4, a: 0.6, rel: 1.2, lp: 600 }); note(S.bed, 'cSoft', r + 19, at(b, 0.5), { g: 0.32, len: beat * 7, a: 1.2, rel: 1.4, pan: 0.3, lp: 2000 }); }
+    for (let i = 0; i < 8; i++) S.bed.add(hit(/^Claves1_Hit/), at(b, i / 2), { g: i % 4 === 0 ? 0.14 : i % 2 ? 0.05 : 0.09, semi: i % 4 === 0 ? -9 : i % 2 ? -3 : -12, pan: i % 2 ? 0.5 : -0.3, send: 0.7 });
+    if (b % 8 === 7) S.bed.add('Ratchet1-Slow_v1_rr1_Sum', at(b, 1), { g: 0.16, semi: -7, len: beat * 2.5, rel: 0.2, send: 0.6, pan: -0.5 });
+    for (let i = 0; i < 16; i++) {
+      const t = at(b, i / 4) + hum(), n = (b % 2) * 16 + i, big = n % 6 === 0;
+      note(S.pulse, 'cSpic', r + 12 + fig[n % 6], t, { g: big ? 0.88 : i % 4 === 0 ? 0.6 : 0.36, len: 0.12, rel: 0.06, pan: 0.2, send: 0.16 });
+      if ([0, 3, 8, 11].includes(i)) note(S.pulse, 'bSpic', r, t, { g: 0.8, len: 0.16, rel: 0.08, send: 0.14 });
+      if (i % 4 === 2) S.pulse.add(hit(/^LogDrumLo_MedM_v[12]/), t, { g: 0.4, semi: 0, pan: -0.3, send: 0.3 }); if (i === 7 || i === 15) S.pulse.add(hit(/^BrakeDrum1_Hammer_v1/), t, { g: 0.14, semi: 1, pan: 0.45, send: 0.3 });
+    }
+    for (let i = 0; i < 16; i++) note(S.peak, 'vSpic', r + 24 + [12, 7, th, 0][i % 4], at(b, i / 4) + hum(), { g: i % 4 ? 0.4 : 0.64, len: 0.1, rel: 0.06, pan: -0.25 });
+    note(S.peak, 'cSus', r + 12 + [0, 7, th, 7][b % 4], at(b, 0), { g: 0.88, len: beat * 1.8, a: 0.02, rel: 0.4 }); note(S.peak, 'cSus', r + 12 + [th, th, 0, 0][b % 4], at(b, 2), { g: 0.86, len: beat * 1.8, a: 0.02, rel: 0.4 });
+    if (b % 2 === 0) S.peak.add('TB_hit_G4_v4_rr1', at(b, 0), { g: 0.36, semi: { 33: 2, 28: -3, 29: -2, 38: -5 }[r], send: 0.6 });
+    if (b % 4 === 0) S.peak.add('cymbal-crash1_mf_rr1', at(b, 0), { g: 0.3 });
+    if (b % 8 === 7) S.peak.add('Timpani1_Roll_v5_rr1_Sum', at(b, 0), { g: 0.7, len: beat * 4, a: beat * 3.4, rel: 0.05 });
+  }
+  return { size: 1.35, decay: 0.83, damp: 0.34, wet: 0.95 };
+}, 'b');

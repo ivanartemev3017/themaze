@@ -25,6 +25,8 @@ namespace MazeRunner
         public float FirstShiftDelay;
         public int SwapsPerShift;
         public int Wheels;               // turning blocks
+        /// <summary>The Clockwork's finale: the Keeper hears every strike of the clock.</summary>
+        public bool Boss;
 
         public int Enemies;
         public float EnemySpeed, EnemyChaseSpeed;
@@ -78,7 +80,10 @@ namespace MazeRunner
                 c.Wheels = level < 2 ? 1 : level < 8 ? 2 : level < 18 ? 3 : 4;
                 c.SwapsPerShift = level < 2 ? 0 : 1 + size / 8;
                 c.ShiftInterval = Mathf.Lerp(9f, 7f, t);
-                if (level == LevelsPerChapter - 1) { c.Wheels = 5; c.ShiftInterval = 6f; c.Enemies = 4; } // the last hour
+                // One new thing at a time: first the turning floor alone, then a sleepy spider on top of it.
+                if (level == 0) c.Enemies = c.Crystals = 0;
+                else if (level < 5) { float lazy = level < 3 ? 0.78f : 0.9f; c.EnemySpeed *= lazy; c.EnemyChaseSpeed *= lazy; }
+                if (level == LevelsPerChapter - 1) { c.Boss = true; c.Wheels = 5; c.ShiftInterval = 6f; c.Enemies = 3; } // the last hour
             }
             return c;
         }
