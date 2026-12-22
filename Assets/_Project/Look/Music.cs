@@ -38,6 +38,8 @@ namespace MazeRunner
         public static bool Trace;
 #endif
 
+        public static float Level { get; private set; }
+
         public static Music Create(Transform parent)
         {
             var go = new GameObject("Music"); go.transform.SetParent(parent, false);
@@ -148,7 +150,7 @@ namespace MazeRunner
             if (_world < 0) return;
             bool on = Save.D.Music;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            _master = Mathf.MoveTowards(_master, on ? 1f : 0f, dt * 3f);
+            _master = Mathf.MoveTowards(_master, !on ? 0f : Flow.Paused ? 0.3f : 1f, dt * 3f); // a pause is a pause
             _fadeIn = Mathf.MoveTowards(_fadeIn, 1f, dt * 0.8f);
             _hush = Mathf.MoveTowards(_hush, 0f, dt * 0.35f);
             for (int i = 0; i < Layers; i++) _mix[i] = Mathf.MoveTowards(_mix[i], _want[i], dt * (_want[i] > _mix[i] ? 1.1f : 0.32f));
@@ -164,6 +166,7 @@ namespace MazeRunner
                 for (int i = 0; i < Layers; i++)
                     d.S[i].volume = Volume * _master * _fadeIn * d.Gain * _mix[i] * (1f - _hush) * (1f - (i == 0 ? 0.35f : 0.85f) * Hold);
             }
+            Level = _master;
             _hit.volume = Volume * _master * 1.3f;
 
             float beat = PositionInBars() * 4f; beat -= Mathf.Floor(beat);

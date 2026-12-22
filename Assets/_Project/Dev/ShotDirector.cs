@@ -93,6 +93,7 @@ namespace MazeRunner.Dev
                     case "towheel": { var lv = App.I.World.Level; var w = lv.Maze.Wheels[int.Parse(a[1])]; lv.Player.Teleport(MazeView.CellCenter(w.Center + new Vector2Int(int.Parse(a[2]), int.Parse(a[3])))); break; }
                     case "wheels": Debug.Log($"[MR] wheel turns {WheelRig.Turns} faults {WheelRig.Faults}"); break;
                     case "shifts": { var lv = App.I.World.Level; int n = int.Parse(a[1]); var rng = new System.Random(3); for (int i = 0; i < n && lv != null; i++) { var w = lv.Maze.Wheels[rng.Next(lv.Maze.Wheels.Count)]; lv.Player.Teleport(MazeView.CellCenter(w.Center) + new Vector3((float)rng.NextDouble() * 13f - 6.5f, 0, (float)rng.NextDouble() * 13f - 6.5f)); lv.DevTimeLeft(99f); foreach (var en in lv.Enemies) en.Freeze(1.05f); lv.DevShiftIn(0.05f); yield return new WaitForSeconds(1.15f); } break; }
+                    case "level": Debug.Log($"[MR] music level {Music.Level:F2} paused {Flow.Paused}"); break;
                     case "trace": Music.Trace = true; break;
                     case "real": { float until = Time.realtimeSinceStartup + F(a[1]); while (Time.realtimeSinceStartup < until) { PlayerController.BotInput = Steer(App.I.World.Level); yield return null; } PlayerController.BotInput = null; break; }
                     case "next": App.I.PlayNext(); break;
