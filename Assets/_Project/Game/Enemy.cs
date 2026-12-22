@@ -231,16 +231,43 @@ namespace MazeRunner
             return done;
         }
 
+        // ── riding a turning block ──────────────────────────────────────────────
+        Wheel _ride; Vector3 _rideFacing;
+
+        /// <summary>The block starts to turn. True if this spider goes with it.</summary>
+        public bool Board(Wheel w)
+        {
+            bool here = w.Contains(Cell), there = w.Contains(Next);
+            if (!here && !there) return false;
+            if (here != there)
+            {
+                // Halfway through a doorway: whichever side is nearer.
+                bool back = (MazeView.CellCenter(Cell) - transform.position).sqrMagnitude < (MazeView.CellCenter(Next) - transform.position).sqrMagnitude;
+                if (back) Next = Cell; else Cell = Next;
+                here = w.Contains(Cell);
+            }
+            _path = null;
+            if (!here) return false;
+            Cell = w.Turned(Cell); Next = w.Turned(Next);
+            if (_state == State.Search && w.Contains(_lastSeen)) _lastSeen = w.Turned(_lastSeen);
+            _ride = w; _rideFacing = _facing;
+            return true;
+        }
+
+        public void Ride(Quaternion q) { _facing = q * _rideFacing; _bodyPos = transform.position - _facing * Tow; if (_body != null) _body.position = _bodyPos; }
+        public void Alight() { _ride = null; _path = null; }
+
         void OnWallChanged(Edge e, bool on)
         {
             _path = null;
-            if (on && Cell != Next && e.Touches(Cell) && e.Touches(Next)) Next = Cell; // turn back
+            if (_ride == null && on && Cell != Next && e.Touches(Cell) && e.Touches(Next)) Next = Cell; // turn back
         }
 
         void Update()
         {
             if (_player == null || _puppet) return;
             bool hold = Level != null && Level.Hold;
+            if (_ride != null) { _speed = 0f; Pose(Time.deltaTime); Sound(); return; }
             if (_frozen > 0f) { if (!hold) _frozen -= Time.deltaTime; _speed = 0f; }
             else if (!hold) Think();
             Tow_(Time.deltaTime);
@@ -261,6 +288,7 @@ namespace MazeRunner
             if (_state == State.Chase && _lungeWait <= 0f && (_player.transform.position - transform.position).sqrMagnitude < 5f * 5f) { _lunge = 0.55f; _lungeWait = 3.6f; }
             if (_lunge > 0f) _speed *= 1.3f;
 
+            if (Cell != Next && Level != null && Level.View.Locked(Cell, Next)) { _speed = 0f; return; } // the block ahead is turning
             var target = MazeView.CellCenter(Next);
             var pos = transform.position;
             var to = target - pos; to.y = 0;

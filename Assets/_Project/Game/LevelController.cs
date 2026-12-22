@@ -176,8 +176,8 @@ namespace MazeRunner
             }
 
             // Generous time limit from the real route length; par rewards a confident run.
-            Cfg.TimeLimit = Round5(22f + pathCells * 1.9f + (Cfg.Enemies > 0 ? 8f : 0f));
-            Cfg.ParTime = Round5(8f + pathCells * 1.05f);
+            Cfg.TimeLimit = Round5(22f + pathCells * 1.9f + (Cfg.Enemies > 0 ? 8f : 0f) + Maze.Wheels.Count * 5f);
+            Cfg.ParTime = Round5(8f + pathCells * 1.05f + Maze.Wheels.Count * 3f);
         }
 
         static float Round5(float v) => Mathf.Ceil(v / 5f) * 5f;
@@ -331,8 +331,9 @@ namespace MazeRunner
                 var protectedCells = new List<Vector2Int> { Player.Cell, Maze.Exit };
                 foreach (var e in _enemies) { protectedCells.Add(e.Cell); protectedCells.Add(e.Next); }
                 _pending = ShiftPlanner.Plan(Maze, _rng, Cfg.SwapsPerShift, protectedCells);
-                if (_pending.Count > 0)
+                if (_pending.Count > 0 || Maze.Wheels.Count > 0)
                 {
+                    if (Maze.Wheels.Count > 0) Sfx.I?.Ratchet(0.7f);
                     _crossed.Clear();
                     View.ShowWarning(_pending, WarnTime);
                     _rig.Shake(0.16f);
@@ -343,7 +344,7 @@ namespace MazeRunner
             }
             if (Music.I != null)
             {
-                bool ahead = _pending != null && _pending.Count > 0 && _shiftTimer > 0f;
+                bool ahead = _pending != null && (_pending.Count > 0 || Maze.Wheels.Count > 0) && _shiftTimer > 0f;
                 // The slam lands on the first beat of a bar; just before it the music holds its breath.
                 if (ahead) Music.I.SlamIn(_shiftTimer / Mathf.Max(0.05f, Time.timeScale));
                 Music.I.Hold = ahead && State == Phase.Playing ? Mathf.InverseLerp(0.5f, 0.12f, _shiftTimer) * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(6f, 22f, PendingDistance())) : 0f;
@@ -364,6 +365,7 @@ namespace MazeRunner
         {
             float best = 99f;
             foreach (var s in _pending) best = Mathf.Min(best, Vector3.Distance(MazeView.EdgeCenter(s.Close), Player.transform.position));
+            foreach (var w in Maze.Wheels) best = Mathf.Min(best, Vector3.Distance(MazeView.CellCenter(w.Center), Player.transform.position));
             return best;
         }
 
@@ -443,6 +445,14 @@ namespace MazeRunner
             }
             _crossed.Clear();
             _pending = null;
+            foreach (var w in View.Wheels)
+            {
+                w.Turn(Player, _enemies, _pickups);
+                var c = MazeView.CellCenter(w.Wheel.Center);
+                float d = (c - Player.transform.position).sqrMagnitude;
+                if (d < nearest) { nearest = d; heart = c; }
+                applied++;
+            }
             if (applied > 0)
             {
                 Sfx.I?.Shift();
@@ -559,6 +569,7 @@ namespace MazeRunner
             if (Cfg.IsSpecial) return;
             var prev = Cfg.Level > 0 ? LevelConfig.For(Cfg.Chapter, Cfg.Level - 1) : null;
             string key = null;
+            if (Cfg.Chapter == LevelConfig.ClockChapter && Cfg.Level == 0) { Toast?.Invoke(Loc.Get("hint_wheel")); return; }
             if (Cfg.Chapter == 0 && Cfg.Level == 0) key = "hint_move";
             else if (Cfg.NeedKey && (prev == null || !AnyKeyBefore())) key = "hint_key";
             else if (Cfg.Enemies > 0 && (prev == null || prev.Enemies == 0) && Cfg.Chapter == 0) key = "hint_enemy";

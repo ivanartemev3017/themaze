@@ -65,7 +65,7 @@ namespace MazeRunner
                     {
                         var cell = new Vector2Int(x, y);
                         var e = Edge.Between(cell, d);
-                        if (!m.HasWall(e) || m.IsShiftable(e)) continue;
+                        if (!m.HasWall(e) || m.IsShiftable(e) || m.WheelOf(e) != null) continue;
                         var dl = d.Delta();
                         var inward = -new Vector3(dl.x, 0, dl.y);
                         var along = new Vector3(-inward.z, 0, inward.x);
@@ -75,6 +75,7 @@ namespace MazeRunner
                         switch (theme.Id)
                         {
                             case "sewer": if (rng.NextDouble() < 0.34) Pipe(b, rng, face, along, inward); else if (rng.NextDouble() < 0.2) Ivy(b, rng, face, along, inward, new Color(0.10f, 0.17f, 0.11f), 0.6f); break;
+                            case "clock": if (rng.NextDouble() < 0.22) Pipe(b, rng, face, along, inward, new Color(0.42f, 0.24f, 0.08f)); break;
                             case "sands": if (rng.NextDouble() < 0.5) Drift(b, rng, face, along, inward); break;
                             default: if (rng.NextDouble() < 0.42) Ivy(b, rng, face, along, inward, new Color(0.10f, 0.24f, 0.07f), 1f); break;
                         }
@@ -136,10 +137,11 @@ namespace MazeRunner
             F(y, x, z); F(x, y, z); F(-x, y, z); F(z, x, y); F(-z, x, y);
         }
 
-        static void Pipe(Batch b, System.Random r, Vector3 face, Vector3 along, Vector3 n)
+        static void Pipe(Batch b, System.Random r, Vector3 face, Vector3 along, Vector3 n, Color? metal = null)
         {
             float y = R(r, 0.7f, 2.0f), rad = R(r, 0.08f, 0.15f);
             var rust = Color.Lerp(new Color(0.23f, 0.12f, 0.07f), new Color(0.13f, 0.17f, 0.17f), (float)r.NextDouble());
+            if (metal.HasValue) rust = metal.Value * R(r, 0.75f, 1.15f);
             Tube(b, face + n * (rad + 0.05f) + Vector3.up * y - along * 1.52f, along * 3.04f, rad, rust);
             for (int i = -1; i <= 1; i++) Tube(b, face + n * (rad + 0.05f) + Vector3.up * y + along * (i * 1.05f - 0.06f), along * 0.12f, rad * 1.5f, rust * 0.7f);
         }

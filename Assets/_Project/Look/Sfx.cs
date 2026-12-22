@@ -96,6 +96,15 @@ namespace MazeRunner
             Play(AssetBank.I.Sound("slam"), Mathf.Lerp(1f, 0.18f, Mathf.InverseLerp(4f, 28f, d)));
         }
 
+        /// <summary>Iron falls into its socket: the Clockwork.</summary>
+        public void Clank(Vector3 at, float v)
+        {
+            var lv = App.I.World != null ? App.I.World.Level : null;
+            float d = lv != null && lv.Player != null ? Vector3.Distance(lv.Player.transform.position, at) : 24f;
+            Play(AssetBank.I.Sound("clank"), v * Mathf.Lerp(1f, 0.14f, Mathf.InverseLerp(4f, 30f, d)));
+        }
+        public void Ratchet(float v) => Play(AssetBank.I.Sound("ratchet"), v);
+
         public void Step()
         {
             var c = _steps[_step++ % _steps.Length];

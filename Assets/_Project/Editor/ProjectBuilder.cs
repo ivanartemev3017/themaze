@@ -102,6 +102,25 @@ namespace MazeRunner.EditorTools
                     EnemyTint = new Color(0.85f, 0.70f, 0.52f), EnemyTex = SpiderTex("SandSpiser Color"), EnemyRim = new Color(0.26f, 0.17f, 0.10f),
                     Background = new Color(0.17f, 0.12f, 0.09f),
                 },
+                new ThemeAssets
+                {
+                    Id = "clock",
+                    WallSide = StoneMat("Clock_WallSide", "MetalPlates006", new Color(1.25f, 1.12f, 0.96f), 0.55f, 0.55f, 0f, 1.1f, 0.8f),
+                    WallTop  = StoneMat("Clock_WallTop", "Concrete042A", new Color(1.15f, 0.84f, 0.46f), 0.45f, 0.4f, 0f, 0.5f, 0.8f),
+                    Floor    = StoneMat("Clock_Floor", "PavingStones138", new Color(0.66f, 0.66f, 0.74f), 0.42f, 0.35f, 0.3f, 1.1f, 0.8f),
+                    Ground   = StoneMat("Clock_Ground", "Concrete042A", new Color(0.14f, 0.14f, 0.17f), 0.3f, 0.2f, 0f, 1f, 1f),
+                    Disc     = StoneMat("Clock_Disc", "MetalPlates004", new Color(1.05f, 0.80f, 0.52f), 0.6f, 0.6f, 0f, 1.2f, 0.7f),
+                    Ambient = new Color(0.21f, 0.20f, 0.24f),
+                    AmbientSky = new Color(0.44f, 0.44f, 0.54f), AmbientGround = new Color(0.28f, 0.26f, 0.25f),
+                    Moon = new Color(0.72f, 0.74f, 0.96f), MoonIntensity = 0.52f, MoonDir = new Vector3(-0.58f, 0.80f, 0.40f),
+                    Torch = new Color(1f, 0.66f, 0.34f),
+                    Exit = new Color(0.55f, 0.90f, 1f), Accent = new Color(1f, 0.62f, 0.20f),
+                    Mist = new Color(0.74f, 0.70f, 0.70f), MistAmount = 0.5f, Fog = new Color(0.11f, 0.10f, 0.14f),
+                    Dust = new Color(0.60f, 0.54f, 0.46f), Mote = new Color(1f, 0.75f, 0.4f), Rubble = new Color(0.30f, 0.25f, 0.20f),
+                    Wind = new Vector3(0.1f, 0.9f, 0f),
+                    EnemyTint = new Color(0.95f, 0.72f, 0.42f), EnemyTex = SpiderTex("BlackWidow Color"), EnemyRim = new Color(0.34f, 0.24f, 0.12f),
+                    Background = new Color(0.11f, 0.10f, 0.14f),
+                },
             };
 
             bank.ShardMat = GemMat("Shard", new Color(0.10f, 0.62f, 1f), 0.75f, 0f);
@@ -349,7 +368,7 @@ namespace MazeRunner.EditorTools
             // 32-bit too: many budget phones run 32-bit Android and reject arm64-only packages as "invalid".
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-            PlayerSettings.bundleVersion = "1.3.0";
+            PlayerSettings.bundleVersion = "1.4.0";
             // Google Play has versionCode 21 (v1.0.0); every upload must be higher.
             if (PlayerSettings.Android.bundleVersionCode < 24) PlayerSettings.Android.bundleVersionCode = 24;
 

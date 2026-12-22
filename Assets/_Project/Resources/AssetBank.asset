@@ -18,6 +18,7 @@ MonoBehaviour:
     WallTop: {fileID: 2100000, guid: 56f5eaeede559f54480806455acf1984, type: 2}
     Floor: {fileID: 2100000, guid: 785c7caa9364c5041b4eb75f226891d7, type: 2}
     Ground: {fileID: 2100000, guid: 256a7faba83a31345b5174a89143ba87, type: 2}
+    Disc: {fileID: 0}
     Ambient: {r: 0.2, g: 0.22, b: 0.28, a: 1}
     AmbientSky: {r: 0.38, g: 0.43, b: 0.54, a: 1}
     AmbientGround: {r: 0.22, g: 0.23, b: 0.25, a: 1}
@@ -44,6 +45,7 @@ MonoBehaviour:
     WallTop: {fileID: 2100000, guid: e710f789cda9823469a8794b68255c28, type: 2}
     Floor: {fileID: 2100000, guid: 4bc0597d9af55ed4b800caa46f03bb81, type: 2}
     Ground: {fileID: 2100000, guid: ca27df0424695054ba8ec7c0dca3564f, type: 2}
+    Disc: {fileID: 0}
     Ambient: {r: 0.17, g: 0.21, b: 0.22, a: 1}
     AmbientSky: {r: 0.32, g: 0.42, b: 0.42, a: 1}
     AmbientGround: {r: 0.18, g: 0.24, b: 0.23, a: 1}
@@ -70,6 +72,7 @@ MonoBehaviour:
     WallTop: {fileID: 2100000, guid: b9636ef0e9bcf9441bb4313a2c4b6ed8, type: 2}
     Floor: {fileID: 2100000, guid: 811ea4847ac4fe443be68df177ef8fb0, type: 2}
     Ground: {fileID: 2100000, guid: 51cf7d0ae0baec64b819f3dead43f444, type: 2}
+    Disc: {fileID: 0}
     Ambient: {r: 0.25, g: 0.2, b: 0.16, a: 1}
     AmbientSky: {r: 0.38, g: 0.38, b: 0.5, a: 1}
     AmbientGround: {r: 0.29, g: 0.22, b: 0.18, a: 1}
@@ -91,6 +94,33 @@ MonoBehaviour:
     EnemyTint: {r: 0.85, g: 0.7, b: 0.52, a: 1}
     EnemyTex: {fileID: 2800000, guid: 635e5ec765a1b364585d5df3dcf01d01, type: 3}
     Background: {r: 0.17, g: 0.12, b: 0.09, a: 1}
+  - Id: clock
+    WallSide: {fileID: 2100000, guid: 6126dcf4b05729f45903fa5200137b7f, type: 2}
+    WallTop: {fileID: 2100000, guid: ac76a7ab03d80124fbb0365b3415fa2c, type: 2}
+    Floor: {fileID: 2100000, guid: 8ccf3963fa1d8f140b55685688fc9964, type: 2}
+    Ground: {fileID: 2100000, guid: df3ebab505af10c419e4c51ac61b88e3, type: 2}
+    Disc: {fileID: 2100000, guid: 63abe8f8e62626f4aa20af59f3c24b67, type: 2}
+    Ambient: {r: 0.21, g: 0.2, b: 0.24, a: 1}
+    AmbientSky: {r: 0.44, g: 0.44, b: 0.54, a: 1}
+    AmbientGround: {r: 0.28, g: 0.26, b: 0.25, a: 1}
+    MoonDir: {x: -0.58, y: 0.8, z: 0.4}
+    Mist: {r: 0.74, g: 0.7, b: 0.7, a: 1}
+    MistAmount: 0.5
+    Fog: {r: 0.11, g: 0.1, b: 0.14, a: 1}
+    Dust: {r: 0.6, g: 0.54, b: 0.46, a: 1}
+    Mote: {r: 1, g: 0.75, b: 0.4, a: 1}
+    Rubble: {r: 0.3, g: 0.25, b: 0.2, a: 1}
+    Wind: {x: 0.1, y: 0.9, z: 0}
+    Storm: 0
+    EnemyRim: {r: 0.34, g: 0.24, b: 0.12, a: 1}
+    Moon: {r: 0.72, g: 0.74, b: 0.96, a: 1}
+    MoonIntensity: 0.52
+    Torch: {r: 1, g: 0.66, b: 0.34, a: 1}
+    Exit: {r: 0.55, g: 0.9, b: 1, a: 1}
+    Accent: {r: 1, g: 0.62, b: 0.2, a: 1}
+    EnemyTint: {r: 0.95, g: 0.72, b: 0.42, a: 1}
+    EnemyTex: {fileID: 2800000, guid: 12d8d12db67226645af678c01335d6fd, type: 3}
+    Background: {r: 0.11, g: 0.1, b: 0.14, a: 1}
   Player: {fileID: 4416926081852918481, guid: d69c00d62eefa8d4b8447c23a2938aa9, type: 3}
   Spider: {fileID: 1705849404070370923, guid: f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6, type: 3}
   SpiderWalk: {fileID: 7400000, guid: a7b9c1d3e5f7a9b1c3d5e7f9a1b3c5d7, type: 2}
@@ -117,10 +147,16 @@ MonoBehaviour:
   Sounds:
   - {fileID: 8300000, guid: ea947e813409d8a42b0355083033db68, type: 3}
   - {fileID: 8300000, guid: e3725d85a873bf7469cb57defe0d999f, type: 3}
+  - {fileID: 8300000, guid: cd48ca99b47af854a9d028004b846109, type: 3}
   - {fileID: 8300000, guid: 4b5d40c02a73ca2469871954abc4d3f6, type: 3}
   - {fileID: 8300000, guid: b6f2379f9d0bb4f4981f11c9e4a35f5a, type: 3}
   - {fileID: 8300000, guid: 8472b6d1efd6c8b4ca0d5948e367a254, type: 3}
   - {fileID: 8300000, guid: 76737ca3640d83c42bc31dcba314aba9, type: 3}
+  - {fileID: 8300000, guid: b2eb038cec3512f43a7607b070366693, type: 3}
+  - {fileID: 8300000, guid: 60510b5dac855da4b95b880871e7290a, type: 3}
+  - {fileID: 8300000, guid: e0332f2bc51092647b892d9c27d86469, type: 3}
+  - {fileID: 8300000, guid: fabf73a972e04574db4d653c2631987a, type: 3}
+  - {fileID: 8300000, guid: f5cf11bf5ec959d4b969e23b4ecaf711, type: 3}
   - {fileID: 8300000, guid: dd430e37a847b1445ba72bba6d475598, type: 3}
   - {fileID: 8300000, guid: dbe1a9be6a20f8346b89c2d267eba119, type: 3}
   - {fileID: 8300000, guid: 925cd6db16e88204d89d82089ba41d2e, type: 3}
@@ -137,6 +173,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a879c9d0b9fd07e4a8a7735398b7cad5, type: 3}
   - {fileID: 8300000, guid: 1262086fd6c76fd4c84c52857af8c2c0, type: 3}
   - {fileID: 8300000, guid: 4cddf0db387836446a2148c7f2296195, type: 3}
+  - {fileID: 8300000, guid: b22eb04c615e65349b925333bc4b20b7, type: 3}
   - {fileID: 8300000, guid: 1be5cc0416b41234f9ed32a2d8eb5ae6, type: 3}
   - {fileID: 8300000, guid: bf459a6504089584fa8718a77672fd8b, type: 3}
   - {fileID: 8300000, guid: b553737c456e0ba409acc67cadd9963f, type: 3}

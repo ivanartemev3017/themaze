@@ -218,3 +218,39 @@ world('sands', 104, 16, (S, at, beat, hum, bars) => {
   }
   return { size: 1.05, decay: 0.76, damp: 0.5, wet: 0.8, slam: h => { h.add(BD(7), 0, { g: 1 }); h.add(hit(/^Tumba-HitN_v3/), 0, { g: 0.8, semi: -12 }); h.add('gongHit_mf', 0, { g: 0.45, semi: -2 }); note(h, 'bSus', 26, 0, { g: 0.8, len: 1, rel: 0.9 }); h.add('Tamb1-Hit_v2_rr1_Sum', 0, { g: 0.3 }); } };
 });
+
+// Clockwork: A minor at 120, a tick on every beat. Tower bells, anvils, and a string figure that turns like a gear.
+world('clock', 120, 16, (S, at, beat, hum, bars) => {
+  const roots = [33, 33, 33, 33, 29, 29, 28, 28, 33, 33, 33, 33, 38, 38, 28, 28];
+  const gear = [0, 7, 12, 7, 3, 7, 12, 7, 0, 8, 12, 8, 3, 8, 11, 8], acc = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  for (let b = 0; b < bars; b++) {
+    const r = roots[b], third = r === 28 ? 4 : r === 29 ? 4 : 3;
+    if (b % 2 === 0) { note(S.bed, 'bSus', r, at(b, 0), { g: 0.8, len: beat * 7.4, a: 0.5, rel: 1.2, lp: 700 }); note(S.bed, 'cSoft', r + 12, at(b, 0.5), { g: 0.4, len: beat * 7, a: 1, rel: 1.4, pan: -0.3, lp: 2000 }); note(S.bed, 'cSoft', r + 12 + third, at(b, 2), { g: 0.26, len: beat * 5.4, a: 1.4, rel: 1.4, pan: 0.35, lp: 2200 }); }
+    for (let i = 0; i < 4; i++) S.bed.add(hit(/^Claves1_Hit/), at(b, i), { g: i % 2 ? 0.10 : 0.15, semi: i % 2 ? -11 : -7, pan: i % 2 ? 0.35 : -0.35, send: 0.7 }); // tick, tock
+    if (b % 4 === 0) S.bed.add('TB_hit_G4_v4_rr1', at(b, 0), { g: 0.34, semi: -10, send: 0.8, pan: 0.15 });
+    if (b % 8 === 6) S.bed.add('TB_hit_C5_v4_rr1', at(b, 2), { g: 0.2, semi: -13, send: 1, pan: -0.3 });
+    if (b % 8 === 3) S.bed.add('Ratchet1-Slow_v1_rr1_Sum', at(b, 2), { g: 0.16, semi: -5, len: beat * 2, rel: 0.2, send: 0.6, pan: 0.5 });
+    for (let i = 0; i < 16; i++) {
+      const t = at(b, i / 4) + hum(), a = acc[i];
+      note(S.pulse, 'cSpic', r + 12 + (gear[i] === 3 ? third : gear[i]), t, { g: a ? 0.85 : 0.4, len: 0.12, rel: 0.06, pan: -0.2, send: 0.16 });
+      if (a) note(S.pulse, 'bSpic', r, t, { g: 0.75, len: 0.16, rel: 0.08, send: 0.14 });
+      if (i % 2 === 0) S.pulse.add(hit(/^LogDrumLo_MedM_v[12]/), t, { g: i % 4 ? 0.22 : 0.4, semi: i % 4 ? -1 : -5, pan: 0.3, send: 0.3 });
+    }
+    S.drums.add(BD(b % 4 === 0 ? 7 : 6), at(b, 0), { g: 1 }); S.drums.add(BD(5), at(b, 0.75), { g: 0.6 }); S.drums.add(BD(6), at(b, 2), { g: 0.9 }); S.drums.add(BD(5), at(b, 2.75), { g: 0.65 }); if (b % 2) S.drums.add(BD(5), at(b, 3.5), { g: 0.6 });
+    for (const q of [1, 3]) { S.drums.add(hit(/^Anvil_Hit1_v[23]/), at(b, q), { g: 0.3, semi: -10, pan: 0.25, send: 0.6 }); S.drums.add('timp-snare_f', at(b, q), { g: 0.4, semi: -3, send: 0.35 }); }
+    for (const i of [2, 5, 7, 10, 13, 15]) S.drums.add(hit(/^BrakeDrum1_Hammer_v[12]/), at(b, i / 4) + hum(), { g: 0.15, semi: 2, pan: -0.45, send: 0.3 });
+    for (const i of [3, 6, 11, 14]) S.drums.add(hit(/^Tumba-HitN_v3/), at(b, i / 4) + hum(), { g: 0.55, semi: -8, pan: -0.2, send: 0.3 });
+    if (b % 4 === 3) for (let i = 8; i < 16; i++) S.drums.add(TM(2, 3), at(b, i / 4), { g: 0.25 + (i - 8) * 0.07, semi: -4 });
+    for (let i = 0; i < 16; i++) note(S.peak, 'vSpic', r + 24 + (gear[(i + 4) % 16] === 3 ? third : gear[(i + 4) % 16]), at(b, i / 4) + hum(), { g: acc[i] ? 0.62 : 0.38, len: 0.1, rel: 0.06, pan: 0.25 });
+    if (b % 2 === 0) { note(S.peak, 'cSus', r + 12, at(b, 0), { g: 0.9, len: beat * 2.8, a: 0.02, rel: 0.4 }); note(S.peak, 'cSus', r + 12 + third, at(b, 3), { g: 0.85, len: beat * 2.8, a: 0.02, rel: 0.4 }); note(S.peak, 'cSus', r + 19, at(b, 6), { g: 0.85, len: beat * 1.9, a: 0.02, rel: 0.5 }); }
+    if (b % 4 === 0) { S.peak.add('TB_hit_G4_v4_rr1', at(b, 0), { g: 0.4, semi: 2, send: 0.6 }); S.peak.add('cymbal-crash1_mf_rr1', at(b, 0), { g: 0.3 }); }
+    if (b % 8 === 7) S.peak.add('Timpani1_Roll_v5_rr1_Sum', at(b, 0), { g: 0.7, len: beat * 4, a: beat * 3.4, rel: 0.05 });
+  }
+  if (!fs.existsSync(path.join(OUT, '..', 'clank.wav')) || ONLY) {
+    const c = new Stem(Math.round(1.6 * R)); c.add('Anvil_Hit1_v3_Sum', 0, { g: 0.5, semi: -16, send: 0.5 }); c.add('BrakeDrum1_Hammer_v3_Sum', 0, { g: 0.6, semi: -13, send: 0.5 }); c.add(BD(6), 0, { g: 0.9, semi: -2, send: 0.2 }); c.hall(1, 0.7, 0.5, 0.6);
+    const k = new Stem(Math.round(2.0 * R)); k.add('Ratchet1-Crank_v1_rr1_Sum', 0, { g: 0.8, semi: -7, len: 1.7, rel: 0.2, send: 0.3 }); k.hall(1, 0.7, 0.5, 0.6);
+    for (const s of [c, k]) for (let i = 0; i < s.n; i++) { const f = Math.min(1, (s.n - i) / (0.5 * R)); s.l[i] *= f; s.r[i] *= f; }
+    c.master(0.2, 0.95).save(path.join(OUT, '..', 'clank.wav'), true); k.master(0.12, 0.8).save(path.join(OUT, '..', 'ratchet.wav'), true);
+  }
+  return { size: 1.35, decay: 0.83, damp: 0.34, wet: 0.95, slam: h => { h.add(BD(7), 0, { g: 1 }); h.add('TB_hit_G4_v4_rr1', 0, { g: 0.55, semi: -22, send: 0.7 }); h.add('Anvil_Hit1_v3_Sum', 0, { g: 0.4, semi: -10, send: 0.6 }); h.add('gongHit_mf', 0, { g: 0.3, semi: -7 }); note(h, 'bSus', 33, 0, { g: 0.8, len: 1, rel: 0.9 }); } };
+});

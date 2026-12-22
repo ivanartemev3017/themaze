@@ -200,13 +200,13 @@ namespace MazeRunner
                 int cc = c;
                 bool sel = c == chapter;
                 var tab = Button(root, "", () => App.ShowLevels(cc), sel ? Style.Primary : Style.Secondary);
-                tab.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1), new Vector2(470, 120), new Vector2((c - 1) * 500, -50), new Vector2(0.5f, 1));
-                var name = Text(tab.transform, Loc.Get("ch" + c), 34, sel ? AmberDark : Ink, title: true);
-                name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(460, 60), new Vector2(0, -12), new Vector2(0.5f, 1));
+                tab.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1), new Vector2(385, 120), new Vector2((c - (LevelConfig.ChapterCount - 1) * 0.5f) * 402, -50), new Vector2(0.5f, 1));
+                var name = Text(tab.transform, Loc.Get("ch" + c), 28, sel ? AmberDark : Ink, title: true);
+                name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(375, 60), new Vector2(0, -12), new Vector2(0.5f, 1));
                 bool open = Save.ChapterOwned(c);
                 var infoColor = sel ? new Color(0.16f, 0.09f, 0.02f, 0.75f) : Muted;
                 var info = Text(tab.transform, open ? $"{Save.ChapterStars(c)}/{LevelConfig.LevelsPerChapter * 3}" : Loc.F("trial", Save.TrialLevels), 28, infoColor);
-                info.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(460, 40), new Vector2(open ? 18 : 0, 12), new Vector2(0.5f, 0));
+                info.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(375, 40), new Vector2(open ? 18 : 0, 12), new Vector2(0.5f, 0));
                 if (open)
                 {
                     var si = Image(tab.transform, "StarIcon", Star, infoColor);
@@ -347,8 +347,8 @@ namespace MazeRunner
             for (int c = 1; c < LevelConfig.ChapterCount; c++)
             {
                 var chip = Panel(card, "Chip", PanelSoft, false);
-                chip.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(420, 90), new Vector2((c - 1.5f) * 450, -190), new Vector2(0.5f, 1));
-                var ct = Text(chip.transform, Loc.Get("ch" + c), 36, Ink, title: true);
+                chip.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(295, 90), new Vector2((c - 2f) * 308, -190), new Vector2(0.5f, 1));
+                var ct = Text(chip.transform, Loc.Get("ch" + c), 28, Ink, title: true);
                 ct.rectTransform.Fill();
             }
             var body = Text(card, Loc.Get("unlock_body"), 38, Ink);

@@ -10,6 +10,7 @@ namespace MazeRunner
     {
         public string Id;
         public Material WallSide, WallTop, Floor, Ground;
+        public Material Disc;        // turning blocks (the Clockwork)
         public Color Ambient = new(0.08f, 0.09f, 0.12f);          // characters and pickups (URP Lit)
         public Color AmbientSky = new(0.3f, 0.34f, 0.45f), AmbientGround = new(0.16f, 0.16f, 0.18f);
         public Vector3 MoonDir = new(0.55f, 0.75f, 0.35f);

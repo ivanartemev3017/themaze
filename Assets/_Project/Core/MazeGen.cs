@@ -22,6 +22,7 @@ namespace MazeRunner
             m.ExitSide = PickExitSide(m, m.Exit);
             m.SetWall(Edge.Between(m.Exit, m.ExitSide), false, notify: false);
 
+            if (cfg.Wheels > 0) Wheel.Place(m, rng, cfg.Wheels);
             MarkShiftable(m, rng, cfg.ShiftableFraction);
             return m;
         }
@@ -103,6 +104,7 @@ namespace MazeRunner
             {
                 if (m.IsBorder(e)) return;
                 if (e.Touches(m.Start) || e.Touches(m.Exit)) return;
+                foreach (var w in m.Wheels) if (w.Owns(e) || w.Rim(e)) return;
                 if (rng.NextDouble() < fraction) m.SetShiftable(e, true);
             });
         }

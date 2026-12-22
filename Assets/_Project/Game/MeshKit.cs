@@ -56,6 +56,32 @@ namespace MazeRunner
             Quad(new(x0, y, z0), new(x1, y, z0), new(x1, y, z1), new(x0, y, z1), Vector3.up, true);
         }
 
+        /// <summary>Round floor centred on the origin, ringed finely enough for the shock wave to bend it.</summary>
+        public void Disc(float radius, float y, int sides, int rings)
+        {
+            Vector3 P(int i, float r) { float a = i * Mathf.PI * 2f / sides; return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); }
+            for (int k = 0; k < rings; k++)
+            for (int i = 0; i < sides; i++)
+            {
+                float r0 = radius * k / rings, r1 = radius * (k + 1f) / rings;
+                Quad(P(i + 1, r0), P(i, r0), P(i, r1), P(i + 1, r1), Vector3.up, true);
+            }
+        }
+
+        /// <summary>Raised toothed rim.</summary>
+        public void Gear(float inner, float outer, float y, int teeth)
+        {
+            float step = Mathf.PI * 2f / teeth;
+            for (int i = 0; i < teeth; i++)
+            {
+                float a0 = i * step, a1 = (i + 0.56f) * step;
+                Vector3 D(float a, float r, float h) => new(Mathf.Cos(a) * r, h, Mathf.Sin(a) * r);
+                Quad(D(a1, inner, y), D(a0, inner, y), D(a0, outer, y), D(a1, outer, y), Vector3.up, true);
+                float am = (a0 + a1) * 0.5f; var n = new Vector3(Mathf.Cos(am), 0, Mathf.Sin(am));
+                Quad(D(a1, outer, 0f), D(a0, outer, 0f), D(a0, outer, y), D(a1, outer, y), n, false);
+            }
+        }
+
         void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 n, bool top)
         {
             int i = _v.Count;

@@ -302,7 +302,7 @@ namespace MazeRunner
             Sfx.Vibrate();
             float from = fov;
             // The first time in each world the film stops and introduces her properly.
-            int who = Mathf.Clamp(_lv.Cfg.ThemeIndex, 0, 2); bool introduce = Director.Once("card" + who);
+            int who = Mathf.Clamp(_lv.Cfg.ThemeIndex, 0, 3); bool introduce = Director.Once("card" + who);
             if (introduce)
             {
                 for (float t = 0; t < 0.42f; t += Flow.RealDelta)

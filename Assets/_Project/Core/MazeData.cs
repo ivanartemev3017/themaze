@@ -61,6 +61,9 @@ namespace MazeRunner
         public Vector2Int Exit;
         public Dir ExitSide;
 
+        /// <summary>Blocks that turn (the Clockwork).</summary>
+        public readonly System.Collections.Generic.List<Wheel> Wheels = new();
+
         /// <summary>Raised when a wall appears (true) or disappears (false).</summary>
         public event Action<Edge, bool> WallChanged;
 
@@ -94,6 +97,24 @@ namespace MazeRunner
             if (HasWall(e) == on) return;
             if (e.Vertical) _v[e.I, e.J] = on; else _h[e.I, e.J] = on;
             if (notify) WallChanged?.Invoke(e, on);
+        }
+
+        public Wheel WheelOf(Edge e) { foreach (var w in Wheels) if (w.Owns(e)) return w; return null; }
+
+        /// <summary>Turns a block by a quarter. Listeners hear about it when the whole block is already in place.</summary>
+        public void Turn(Wheel w)
+        {
+            var state = new bool[w.Inner.Length];
+            for (int i = 0; i < state.Length; i++) state[i] = HasWall(w.Inner[i]);
+            var changed = new System.Collections.Generic.List<Edge>();
+            for (int i = 0; i < state.Length; i++)
+            {
+                var to = w.Turned(w.Inner[i]);
+                if (HasWall(to) == state[i]) continue;
+                changed.Add(to);
+            }
+            for (int i = 0; i < state.Length; i++) SetWall(w.Turned(w.Inner[i]), state[i], notify: false);
+            foreach (var e in changed) WallChanged?.Invoke(e, HasWall(e));
         }
 
         public bool IsShiftable(Edge e) => e.Vertical ? _vShift[e.I, e.J] : _hShift[e.I, e.J];

@@ -126,6 +126,7 @@ namespace MazeRunner
                 if (_plan.Count > 0) MazeLight.I.Shock(MazeView.EdgeCenter(_plan[0].Close), 0.22f);
                 _plan = null;
                 _rig.Shake(0.22f);
+                foreach (var w in _v.Wheels) w.Turn(_runner, null, null);
                 Music.I?.Slam(0.15f);
                 _t = Rhythm;
             }
@@ -133,6 +134,7 @@ namespace MazeRunner
 
         void Steer()
         {
+            if (_runner.Riding) { _path = null; return; }
             if (_path == null || _i >= _path.Count) { Next(); return; }
             var to = MazeView.CellCenter(_path[_i]) - _runner.transform.position; to.y = 0f;
             if (to.magnitude < 0.8f) { _i++; return; }

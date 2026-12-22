@@ -22,6 +22,8 @@ namespace MazeRunner
         public MazeData Maze { get; private set; }
         readonly Dictionary<Edge, WallSlab> _slabs = new();
         readonly List<GameObject> _markers = new();
+        readonly List<WheelRig> _wheels = new();
+        public IReadOnlyList<WheelRig> Wheels => _wheels;
         ThemeAssets _theme;
         Material _warnClose, _warnOpen;
         Mesh _stripMesh;
@@ -49,6 +51,7 @@ namespace MazeRunner
             BuildFloor();
             BuildFixedWalls();
             BuildSlabs();
+            foreach (var w in maze.Wheels) _wheels.Add(WheelRig.Spawn(transform, maze, w, theme));
             Decor.Build(transform, maze, theme);
             maze.WallChanged += OnWallChanged;
         }
@@ -67,7 +70,10 @@ namespace MazeRunner
             {
                 var kit = new MeshKit { TopUV = 0.25f };
                 int x1 = Mathf.Min(cx + Chunk, Maze.W), y1 = Mathf.Min(cy + Chunk, Maze.H);
-                kit.Floor(cx * Cell, cy * Cell, x1 * Cell, y1 * Cell, 0f, 1f);
+                if (Maze.Wheels.Count == 0) kit.Floor(cx * Cell, cy * Cell, x1 * Cell, y1 * Cell, 0f, 1f);
+                else
+                    for (int fx = cx * (int)Cell; fx < x1 * (int)Cell; fx++) for (int fz = cy * (int)Cell; fz < y1 * (int)Cell; fz++)
+                        if (!UnderDisc(fx, fz)) kit.Floor(fx, fz, fx + 1, fz + 1, 0f);
                 var go = MeshKit.Spawn($"Floor {cx},{cy}", transform, kit.Build("Floor"), _theme.Floor, _theme.Floor);
                 go.isStatic = true;
             }
@@ -89,6 +95,23 @@ namespace MazeRunner
             box.size = new Vector3(w + 2 * m, 1f, h + 2 * m);
         }
 
+        /// <summary>A square metre of floor that a disc covers completely.</summary>
+        bool UnderDisc(int x, int z)
+        {
+            foreach (var w in Maze.Wheels)
+            {
+                var c = CellCenter(w.Center); float dx = Mathf.Abs(x + 0.5f - c.x) + 0.5f, dz = Mathf.Abs(z + 0.5f - c.z) + 0.5f;
+                if (dx * dx + dz * dz < 5.4f * 5.4f) return true;
+            }
+            return false;
+        }
+
+        bool OnWheel(int i, int j)
+        {
+            foreach (var w in Maze.Wheels) if ((i == w.Center.x || i == w.Center.x + 1) && (j == w.Center.y || j == w.Center.y + 1)) return true;
+            return false;
+        }
+
         // ── fixed walls + pillars ───────────────────────────────────────────────
         void BuildFixedWalls()
         {
@@ -106,6 +129,7 @@ namespace MazeRunner
                 for (int j = cy; j <= (lastY ? y1 : y1 - 1); j++)
                 {
                     // Pillar at grid vertex (i, j).
+                    if (OnWheel(i, j)) { AddFixedWall(kit, colliders, new Edge(true, i, j)); AddFixedWall(kit, colliders, new Edge(false, i, j)); continue; }
                     var p = new Vector3(i * Cell, 0, j * Cell);
                     float pt = PillarT * 0.5f;
                     kit.Block = true; kit.Pivot = new Vector2(p.x, p.z);
@@ -124,7 +148,7 @@ namespace MazeRunner
 
         void AddFixedWall(MeshKit kit, GameObject colliders, Edge e)
         {
-            if (Maze.IsShiftable(e) || !Maze.HasWall(e)) return;
+            if (Maze.IsShiftable(e) || !Maze.HasWall(e) || Maze.WheelOf(e) != null) return;
             var (min, max) = WallBounds(e);
             var c = EdgeCenter(e);
             kit.Block = true; kit.Pivot = new Vector2(c.x, c.z);
@@ -179,7 +203,15 @@ namespace MazeRunner
         public float Raised(Edge e)
         {
             if (_slabs.TryGetValue(e, out var slab)) return slab.Raised;
+            foreach (var w in _wheels) if (w.Turning && w.Wheel.Owns(e)) return w.Raised(e);
             return Maze.HasWall(e) ? 1f : 0f;
+        }
+
+        /// <summary>The way between two cells leads into (or out of) a block that is turning right now.</summary>
+        public bool Locked(Vector2Int a, Vector2Int b)
+        {
+            foreach (var w in _wheels) if (w.Turning && w.Wheel.Contains(a) != w.Wheel.Contains(b)) return true;
+            return false;
         }
 
         public WallSlab Slab(Edge e) => _slabs.TryGetValue(e, out var s) ? s : null;
@@ -201,6 +233,7 @@ namespace MazeRunner
         public void ShowWarning(IReadOnlyList<ShiftPlanner.Swap> plan, float duration)
         {
             ClearWarnings();
+            foreach (var w in _wheels) w.Warn(duration);
             foreach (var s in plan)
             {
                 SpawnStrip(s.Close, _warnClose, duration);

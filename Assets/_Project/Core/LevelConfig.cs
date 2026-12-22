@@ -6,7 +6,11 @@ namespace MazeRunner
     public sealed class LevelConfig
     {
         public const int LevelsPerChapter = 30;
-        public const int ChapterCount = 3;
+        public const int ChapterCount = 4;
+        /// <summary>The Clockwork: whole blocks of the maze turn.</summary>
+        public const int ClockChapter = 3;
+        /// <summary>Daily and escape mazes are drawn from the first three worlds, exactly as before.</summary>
+        const int ClassicChapters = 3;
         public const int DailyChapter = -1;
         public const int EscapeChapter = -2;
 
@@ -20,6 +24,7 @@ namespace MazeRunner
         public float ShiftInterval;      // seconds; 0 disables shifting
         public float FirstShiftDelay;
         public int SwapsPerShift;
+        public int Wheels;               // turning blocks
 
         public int Enemies;
         public float EnemySpeed, EnemyChaseSpeed;
@@ -45,7 +50,8 @@ namespace MazeRunner
             var c = new LevelConfig { Chapter = chapter, Level = level, Seed = 7919 * (chapter + 1) + 104729 * (level + 1) };
 
             // Each chapter starts a little harder than the last one began.
-            float start = chapter * 0.25f;
+            // The Clockwork has a rule of its own to learn, so it steps back a little.
+            float start = chapter == ClockChapter ? 0.4f : chapter * 0.25f;
             float k = Mathf.Clamp01(start + t * (1f - start * 0.6f));
 
             int size = Mathf.RoundToInt(Mathf.Lerp(5, 16, k));
@@ -57,7 +63,7 @@ namespace MazeRunner
             c.FirstShiftDelay = level == 0 && chapter == 0 ? 6f : Mathf.Min(8f, c.ShiftInterval);
             c.SwapsPerShift = 1 + size / 5;
 
-            int lvl = level + chapter * 10;
+            int lvl = chapter == ClockChapter ? level + 9 : level + chapter * 10;
             c.Enemies = lvl < 4 ? 0 : lvl < 12 ? 1 : lvl < 24 ? 2 : 3;
             c.EnemySpeed = Mathf.Lerp(2.0f, 2.8f, k);
             c.EnemyChaseSpeed = Mathf.Lerp(3.6f, 4.6f, k);
@@ -67,6 +73,13 @@ namespace MazeRunner
             c.Hourglasses = level >= 2 ? 1 + size / 12 : 0;
             c.Crystals = c.Enemies > 0 ? 1 : 0;
             c.LightRange = Mathf.Lerp(11f, 8.5f, k);
+            if (chapter == ClockChapter)
+            {
+                c.Wheels = level < 2 ? 1 : level < 8 ? 2 : level < 18 ? 3 : 4;
+                c.SwapsPerShift = level < 2 ? 0 : 1 + size / 8;
+                c.ShiftInterval = Mathf.Lerp(9f, 7f, t);
+                if (level == LevelsPerChapter - 1) { c.Wheels = 5; c.ShiftInterval = 6f; c.Enemies = 4; } // the last hour
+            }
             return c;
         }
 
@@ -75,7 +88,7 @@ namespace MazeRunner
         {
             int seed = date.Year * 10000 + date.Month * 100 + date.Day;
             var rng = new System.Random(seed);
-            var c = For(rng.Next(ChapterCount), 12 + rng.Next(14));
+            var c = For(rng.Next(ClassicChapters), 12 + rng.Next(14));
             c.SpecialTheme = c.Chapter;
             c.Chapter = DailyChapter;
             c.Seed = seed;
@@ -99,7 +112,7 @@ namespace MazeRunner
                 c.H = size; c.W = size + size / 3;
             }
             c.NeedKey = index >= 3 && index % 3 == 0;
-            c.SpecialTheme = Save.FullUnlocked ? (index / 3) % ChapterCount : 0;
+            c.SpecialTheme = Save.FullUnlocked ? (index / 3) % ClassicChapters : 0;
             c.Chapter = EscapeChapter;
             c.Level = index;
             c.Seed = runSeed + index * 15485863;

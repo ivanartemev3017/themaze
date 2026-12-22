@@ -10,7 +10,7 @@
 **Название:** Лабиринт: Движущиеся стены
 
 **Краткое описание:**
-Выберись из живого лабиринта: стены двигаются, пауки охотятся. 90 уровней.
+Выберись из живого лабиринта: стены двигаются, пауки охотятся. 120 уровней.
 
 **Полное описание:**
 
@@ -34,10 +34,11 @@
 📅 ЛАБИРИНТ ДНЯ
 Каждый день — новый лабиринт, одинаковый для всех. Держи серию.
 
-🌍 ТРИ МИРА
+🌍 ЧЕТЫРЕ МИРА
 • Каменный лабиринт — 30 уровней бесплатно
 • Канализация — 30 уровней, первые 3 бесплатно
 • Пески — 30 уровней, первые 3 бесплатно
+• Механизм — 30 уровней, где целые залы поворачиваются вместе с тобой, первые 3 бесплатно
 Остальные уровни открываются одной покупкой — навсегда.
 
 • Управление одним пальцем
@@ -52,7 +53,7 @@
 **Title:** The Maze: Shifting Walls
 
 **Short description:**
-Escape a living maze. Walls move, spiders hunt. 90 levels of tense runs.
+Escape a living maze. Walls move, spiders hunt. 120 levels of tense runs.
 
 **Full description:**
 
@@ -76,10 +77,11 @@ Locked gates need a key. Hourglasses add time, crystals freeze spiders.
 📅 DAILY MAZE
 A new maze every day, the same for everyone. Keep your streak alive.
 
-🌍 THREE WORLDS
+🌍 FOUR WORLDS
 • Stone Maze — 30 free levels
 • The Sewers — 30 levels, first 3 free
 • The Sands — 30 levels, first 3 free
+• The Clockwork — 30 levels where whole halls turn with you inside, first 3 free
 The rest unlocks with a single one-time purchase.
 
 • One-finger controls
@@ -93,5 +95,5 @@ The rest unlocks with a single one-time purchase.
 
 - **Категория:** Игры → Головоломки (сейчас, вероятно, «Экшен» — головоломки меньше конкуренции для такого жанра).
 - **Теги:** лабиринт, головоломка, побег, одиночная игра, офлайн.
-- **Покупка `unlock_full`:** название «Полная версия» / «Full game», описание «Открывает главы Канализация и Пески (60 уровней)».
+- **Покупка `unlock_full`:** название «Полная версия» / «Full game», описание «Открывает главы Канализация, Пески и Механизм (90 уровней)».
 - **Графика:** иконка 512×512, баннер 1024×500, скриншоты 2340×1080 — в папке `store/` (генерируются автоматически).

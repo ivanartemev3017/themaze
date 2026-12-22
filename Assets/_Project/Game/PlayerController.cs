@@ -18,6 +18,8 @@ namespace MazeRunner
         public Vector2? Drive;
         /// <summary>The camera is telling a story elsewhere: stand still, keep the momentum.</summary>
         public bool Hold;
+        /// <summary>Standing on a turning block: it does the walking.</summary>
+        public bool Riding;
         public Vector3 Velocity { get; private set; }
         public TorchRig Torch { get; private set; }
         /// <summary>0..1, 1 = the dash is ready.</summary>
@@ -129,6 +131,13 @@ namespace MazeRunner
         {
             if (Hold) { if (_anim != null) _anim.speed = 0.25f; return; }
             if (_anim != null) _anim.speed = 1f;
+            if (Riding)
+            {
+                Velocity = Vector3.zero; _dash = 0f; _dashWait -= Time.deltaTime; _stickHeld = false;
+                _animSpeed = Mathf.Lerp(_animSpeed, 0f, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                if (_anim != null) { _anim.SetFloat(SpeedId, _animSpeed); _anim.SetBool(GroundedId, true); }
+                return;
+            }
             Vector2 input = Drive ?? (InputEnabled ? BotInput ?? ToWorld(ReadInput()) : Vector2.zero);
             float mag = Mathf.Clamp01(input.magnitude);
             var dir = new Vector3(input.x, 0, input.y);
@@ -171,7 +180,7 @@ namespace MazeRunner
         /// <summary>A burst of adrenaline: about two metres won, then seven seconds to catch your breath.</summary>
         public bool TryDash()
         {
-            if (!InputEnabled || Hold || _dashWait > 0f) return false;
+            if (!InputEnabled || Hold || Riding || _dashWait > 0f) return false;
             _dashWait = DashCooldown;
             _dash = DashTime;
             _dashDir = Velocity.sqrMagnitude > 0.5f ? Velocity.normalized : transform.forward;
