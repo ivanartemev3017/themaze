@@ -85,8 +85,24 @@ namespace MazeRunner
 
         public void Claw() { _clawT = 1f; }
 
+        RectTransform _card; float _cardT;
+        /// <summary>Freeze-frame title: a name slammed onto the picture. null removes it.</summary>
+        public void Card(string name, string line)
+        {
+            if (_card != null) { Destroy(_card.gameObject); _card = null; }
+            if (name == null) return;
+            _card = UIKit.Node(_rt, "Card").Fill(); _cardT = 0f;
+            var bar = UIKit.Image(_card, "Bar", null, new Color(0.72f, 0.05f, 0.02f, 0.94f));
+            bar.rectTransform.Place(new Vector2(0f, 0.27f), new Vector2(18f, 190f), new Vector2(120f, 0f), new Vector2(0f, 0.5f));
+            var n = UIKit.Text(_card, name, 150, Color.white, title: true, TMPro.TextAlignmentOptions.Left);
+            n.rectTransform.Place(new Vector2(0f, 0.27f), new Vector2(1600f, 170f), new Vector2(170f, 34f), new Vector2(0f, 0.5f));
+            var l = UIKit.Text(_card, line, 46, new Color(1f, 0.72f, 0.4f), false, TMPro.TextAlignmentOptions.Left);
+            l.rectTransform.Place(new Vector2(0f, 0.27f), new Vector2(1500f, 70f), new Vector2(178f, -74f), new Vector2(0f, 0.5f));
+        }
+
         public void Clear()
         {
+            Card(null, null);
             Fear = _fear = Bars = _bars = Black = Flash = Warp = _clawT = 0f; DangerDir = Vector3.zero;
             LateUpdate();
         }
@@ -94,6 +110,12 @@ namespace MazeRunner
         void LateUpdate()
         {
             float dt = Flow.RealDelta;
+            if (_card != null)
+            {
+                _cardT += dt; float k = Mathf.Clamp01(_cardT / 0.13f);
+                _card.localScale = Vector3.one * Mathf.Lerp(1.55f, 1f, 1f - (1f - k) * (1f - k));
+                _card.anchoredPosition = new Vector2(14f * _cardT, 0f);
+            }
             _fear = Mathf.Lerp(_fear, Fear, 1f - Mathf.Exp(-6f * dt));
             _bars = Mathf.MoveTowards(_bars, Bars, dt * 4.5f);
             _beat += dt * Mathf.Lerp(1.1f, 2.3f, _fear);

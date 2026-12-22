@@ -22,7 +22,7 @@ namespace MazeRunner
         {
             I = this;
             _ambience = gameObject.AddComponent<AudioSource>();
-            _ambience.loop = true; _ambience.volume = 0.55f; _ambience.playOnAwake = false;
+            _ambience.loop = true; _ambience.volume = 0.28f; _ambience.playOnAwake = false;
             _oneShot = gameObject.AddComponent<AudioSource>();
             _oneShot.playOnAwake = false;
             _heart = gameObject.AddComponent<AudioSource>();

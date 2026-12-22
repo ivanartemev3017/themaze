@@ -40,6 +40,8 @@ namespace MazeRunner
         public bool Running;
         /// <summary>Where the way out leads from here. Not the runner's heading: a camera that follows the stick would chase its own tail.</summary>
         public Vector3 RunDir = Vector3.forward;
+        /// <summary>Sprint view stands high and wide; the shoulder view is low and close.</summary>
+        public bool Close; float _close;
         float _run, _runYaw, _runYawVel, _runLift;
         /// <summary>Heading of the picture, degrees. 0 = the usual view from the south.</summary>
         public float Yaw => Mathf.LerpAngle(0f, _runYaw, Mathf.SmoothStep(0f, 1f, _run));
@@ -106,7 +108,7 @@ namespace MazeRunner
             _focus = Clamp(_target.position);
             _mode = Mode.Follow;
             Tighten = _tight = _kick = _trauma = 0f;
-            Running = false; _run = _runYaw = _runYawVel = _runLift = 0f;
+            Running = false; _run = _runYaw = _runYawVel = _runLift = 0f; _push = _pushVel = Vector3.zero;
             ShotWeight = 0f;
             Place();
         }
@@ -135,6 +137,11 @@ namespace MazeRunner
         /// <summary>Blends towards a cinematic pose. weight 0 = gameplay camera, 1 = the shot.</summary>
         public void SetShot(CamPose pose, float weight) { _shot = pose; ShotWeight = Mathf.Clamp01(weight); }
         public void ClearShot() => ShotWeight = 0f;
+        public CamPose Shot => _shot;
+
+        Vector3 _push, _pushVel;
+        /// <summary>A blow to the camera: it is thrown aside and swings back like a heavy thing on a spring.</summary>
+        public void Push(Vector3 metres) => _pushVel += metres * 14f;
 
         /// <summary>amplitude: 0.2 = tremor, 0.5 = heavy impact, 1 = end of the world.</summary>
         public void Shake(float amplitude) => _trauma = Mathf.Clamp01(Mathf.Max(_trauma, amplitude) + amplitude * 0.15f);
@@ -201,12 +208,16 @@ namespace MazeRunner
             {
                 var f = Quaternion.Euler(0f, _runYaw, 0f) * Vector3.forward;
                 var at = _target.position; at.y = 0f;
-                Vector3 From(float lift) => at - f * Mathf.Lerp(4.2f, 1.6f, lift) + Vector3.up * Mathf.Lerp(3.9f, 7.4f, lift);
+                _close = Mathf.MoveTowards(_close, Close ? 1f : 0f, Flow.RealDelta * 1.4f);
+                float back = Mathf.Lerp(4.2f, 3.0f, _close), high = Mathf.Lerp(3.9f, 2.45f, _close);
+                Vector3 From(float lift) => at - f * Mathf.Lerp(back, 1.6f, lift) + Vector3.up * Mathf.Lerp(high, 7.4f, lift);
+                bool Hidden(float lift) => Physics.Linecast(From(lift), at + Vector3.up * 1.3f, out var hit, ~0, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(_target)
+                    || Physics.CheckSphere(From(lift), 0.22f, ~0, QueryTriggerInteraction.Ignore);
                 // Around corners a wall would hide the runner: rise just enough to look over it.
                 float need = 0f;
-                while (need < 1f && Physics.Linecast(From(need), at + Vector3.up * 1.3f, out var hit, ~0, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(_target)) need += 0.2f;
+                while (need < 1f && Hidden(need)) need += 0.1f;
                 _runLift = Mathf.Lerp(_runLift, Mathf.Min(need, 1f), 1f - Mathf.Exp((need > _runLift ? -9f : -2.5f) * Flow.RealDelta));
-                pose = CamPose.Lerp(pose, CamPose.LookAt(From(_runLift), at + f * Mathf.Lerp(2.9f, 1.7f, _runLift) + Vector3.up * 0.7f, 60f + _kick), Mathf.SmoothStep(0f, 1f, _run));
+                pose = CamPose.Lerp(pose, CamPose.LookAt(From(_runLift), at + f * Mathf.Lerp(Mathf.Lerp(2.9f, 5f, _close), 1.7f, _runLift) + Vector3.up * Mathf.Lerp(0.7f, 1.0f, _close), Mathf.Lerp(60f, 64f, _close) + _kick), Mathf.SmoothStep(0f, 1f, _run));
             }
 
             float w = ShotWeight;
@@ -222,6 +233,10 @@ namespace MazeRunner
                 var rot = Quaternion.Slerp(Quaternion.Slerp(pose.Rot, look, Mathf.SmoothStep(0f, 1f, w * 1.6f)), _shot.Rot, w * w * w * w);
                 pose = new CamPose(p, rot, Mathf.Lerp(pose.Fov, _shot.Fov, kr));
             }
+
+            float step = Mathf.Min(Flow.RealDelta, 0.033f);
+            _pushVel += (-120f * _push - 13f * _pushVel) * step; _push += _pushVel * step;
+            pose.Pos += _push * (1f - w);
 
             float low = _mode == Mode.Chase ? 1f : Mathf.Max(w, _run);
             if (_trauma > 0f)

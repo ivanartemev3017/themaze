@@ -221,6 +221,7 @@ namespace MazeRunner
                     break;
                 case Phase.Playing:
                     Elapsed += Time.deltaTime;
+                    Director.Tick(Time.deltaTime);
                     TimeLeft -= Time.deltaTime;
                     Record();
                     TickShift();
@@ -249,6 +250,9 @@ namespace MazeRunner
             if (_endTimer > 0f) { _endTimer -= Flow.RealDelta; if (_endTimer <= 0f) Finished?.Invoke(_result); }
         }
 
+        /// <summary>The ending was skipped.</summary>
+        public void EndNow() { if (_endTimer > 0f) _endTimer = 0.001f; }
+
         void UpdateTension()
         {
             float t = 0f, danger = 0f;
@@ -269,7 +273,9 @@ namespace MazeRunner
             Player.Torch.Fear = danger;
             Player.Torch.Threat = near != null ? near.transform : null;
             Sfx.I?.SetTension(Fear);
-            _rig.Tighten = Fear * 0.42f;
+            bool chased = false; foreach (var e in _enemies) chased |= e.Chasing && !e.Frozen;
+            Music.I?.Mix(Fear, Mathf.Clamp01(Player.Velocity.magnitude / 4f), chased, TimeLeft < 12f);
+            _rig.Tighten = Fear * 0.55f;
             var fx = ScreenFx.I;
             if (fx != null)
             {
@@ -289,7 +295,7 @@ namespace MazeRunner
         void OnLost(Enemy e)
         {
             foreach (var o in _enemies) if (o.Hunting) return;
-            if (State != Phase.Playing || App.I.Rig.Running) return; // no relief in the last sprint
+            if (State != Phase.Playing || _cinema.Sprinting) return; // no relief in the last sprint
             Sfx.I?.Relief();
             Toast?.Invoke(Loc.Get("lost_it"));
         }
@@ -335,6 +341,13 @@ namespace MazeRunner
                     if (!_shiftHintShown && Cfg.Chapter == 0 && Cfg.Level <= 1) { _shiftHintShown = true; Toast?.Invoke(Loc.Get("hint_shift")); }
                 }
             }
+            if (Music.I != null)
+            {
+                bool ahead = _pending != null && _pending.Count > 0 && _shiftTimer > 0f;
+                // The slam lands on the first beat of a bar; just before it the music holds its breath.
+                if (ahead) Music.I.SlamIn(_shiftTimer / Mathf.Max(0.05f, Time.timeScale));
+                Music.I.Hold = ahead && State == Phase.Playing ? Mathf.InverseLerp(0.5f, 0.12f, _shiftTimer) * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(6f, 22f, PendingDistance())) : 0f;
+            }
             if (!_filmShift && !_opening && _pending != null && _shiftTimer <= 0.35f && State == Phase.Playing && _crossed.Count == 0)
                 _filmShift = _cinema.Shift(_pending);
             if (_shiftTimer <= 0f)
@@ -346,6 +359,13 @@ namespace MazeRunner
         }
 
         bool _filmShift;
+
+        float PendingDistance()
+        {
+            float best = 99f;
+            foreach (var s in _pending) best = Mathf.Min(best, Vector3.Distance(MazeView.EdgeCenter(s.Close), Player.transform.position));
+            return best;
+        }
 
         // ── the first thirty seconds ────────────────────────────────────────────
         static int _lastSeed;
@@ -426,11 +446,13 @@ namespace MazeRunner
             if (applied > 0)
             {
                 Sfx.I?.Shift();
+                Music.I?.Slam(1f - Mathf.InverseLerp(4f, 26f, Mathf.Sqrt(nearest)));
                 float power = Mathf.Lerp(0.62f, 0.32f, Mathf.InverseLerp(6f, 30f, Mathf.Sqrt(nearest)));
                 _rig.Shake(power);
                 MazeLight.I.Shock(heart, 0.34f);
                 Sfx.Vibrate();
                 Changed?.Invoke();
+                if (State == Phase.Playing) _cinema.Blast(heart);
                 if (slipped.HasValue && State == Phase.Playing)
                 {
                     TimeLeft += SlipBonus;
@@ -542,6 +564,7 @@ namespace MazeRunner
             else if (Cfg.Enemies > 0 && (prev == null || prev.Enemies == 0) && Cfg.Chapter == 0) key = "hint_enemy";
             else if (Cfg.Chapter == 0 && Cfg.Level == 1) key = "hint_dash";
             else if (Cfg.Chapter == 0 && Cfg.Level == 2) key = "hint_slip";
+            else if (Cfg.Chapter == 0 && Cfg.Level == 3) key = "hint_eye";
             else if (Cfg.Chapter == 0 && Cfg.Level == 5) key = "hint_ivy";
             else if (Cfg.Hourglasses > 0 && prev != null && prev.Hourglasses == 0 && Cfg.Chapter == 0) key = "hint_items";
             if (key != null) Toast?.Invoke(Loc.Get(key));
@@ -567,6 +590,7 @@ namespace MazeRunner
                 StarExit = true, StarPar = Elapsed <= Cfg.ParTime, StarShards = ShardsGot >= ShardsTotal,
             };
             _result.NewBest = Save.Record(Cfg, _result.Stars, Elapsed);
+            if (Music.I != null) { Music.I.Calm(1f, 0.6f); Music.I.Hold = 0f; Music.I.Slam(0.5f); }
             CalmDown();
             _endTimer = _cinema.Escaped(Gate);
             Changed?.Invoke();
@@ -575,9 +599,11 @@ namespace MazeRunner
         void Lose(string reason)
         {
             State = Phase.Lost;
+            if (Music.I != null) { Music.I.Hold = 0f; Music.I.Cut(); }
             Player.InputEnabled = false;
             CalmDown();
             _result = new LevelResult { Cfg = Cfg, Won = false, Reason = reason, Time = Elapsed };
+            Save.Flush();
             _endTimer = _killer != null ? _cinema.Caught(_killer) : _cinema.NightFalls();
             Changed?.Invoke();
         }
@@ -597,6 +623,7 @@ namespace MazeRunner
         }
 
         /// <summary>Where the HUD arrow should point: the key while the gate is locked, the gate otherwise.</summary>
+        public Vector2Int ObjectiveCell => !Gate.Open && Key != null ? MazeView.WorldToCell(Key.transform.position) : Maze.Exit;
         public Vector3 Objective => !Gate.Open && Key != null ? Key.transform.position : Gate.Threshold;
     }
 }

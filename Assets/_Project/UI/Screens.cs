@@ -66,8 +66,39 @@ namespace MazeRunner
             var sw = Image(skins.transform, "Swatch", CircleSprite, dot);
             sw.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(30, 30), new Vector2(26, 0), new Vector2(0, 0.5f));
 
+            if (!Save.FullUnlocked)
+            {
+                var full = Button(root, Loc.Get("menu_full"), App.ShowUnlock, Style.Secondary, 36);
+                full.GetComponent<RectTransform>().Place(new Vector2(1, 0), new Vector2(430, 104), new Vector2(-50, 50), new Vector2(1, 0));
+                full.GetComponent<Image>().color = new Color(0.10f, 0.07f, 0.03f, 0.88f);
+                full.GetComponentInChildren<TextMeshProUGUI>().color = Amber;
+            }
+
             var gear = IconButton(root, Gear, App.ShowSettings, 110);
             gear.GetComponent<RectTransform>().Place(new Vector2(1, 1), new Vector2(110, 110), new Vector2(-50, -50));
+        }
+
+        // ── a new world opens ───────────────────────────────────────────────────
+        public static void NewWorld(RectTransform root, System.Action tryIt, System.Action later)
+        {
+            SideShade(root, 1350f);
+            var small = Text(root, Loc.Get("world_new"), 46, Amber, true, TextAlignmentOptions.Left);
+            small.rectTransform.Place(new Vector2(0, 1), new Vector2(1100, 70), new Vector2(116, -130), new Vector2(0, 1));
+            var name = Text(root, Loc.Get("ch1"), 140, Ink, title: true, TextAlignmentOptions.Left);
+            name.rectTransform.Place(new Vector2(0, 1), new Vector2(1250, 170), new Vector2(110, -200), new Vector2(0, 1));
+            var sub = Text(root, Loc.F("world_sub", Save.TrialLevels), 42, Ink, false, TextAlignmentOptions.TopLeft);
+            sub.rectTransform.Place(new Vector2(0, 1), new Vector2(980, 170), new Vector2(116, -400), new Vector2(0, 1));
+            var go = Button(root, Loc.Get("world_try"), tryIt, Style.Primary, 50);
+            go.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(820, 150), new Vector2(110, 260), new Vector2(0, 0));
+            go.transform.DOScale(1.03f, 0.9f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(go.gameObject);
+            var no = Button(root, Loc.Get("later"), later, Style.Ghost, 42);
+            no.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(300, 110), new Vector2(110, 130), new Vector2(0, 0));
+            string price = Store.I != null ? Store.I.Price : "";
+            if (!string.IsNullOrEmpty(price))
+            {
+                var p = Text(root, Loc.F("world_price", price), 30, Muted, false, TextAlignmentOptions.Left);
+                p.rectTransform.Place(new Vector2(0, 0), new Vector2(1000, 44), new Vector2(118, 66), new Vector2(0, 0));
+            }
         }
 
         static void SideShade(RectTransform root, float width)

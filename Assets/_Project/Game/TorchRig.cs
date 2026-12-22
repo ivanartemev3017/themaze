@@ -16,6 +16,10 @@ namespace MazeRunner
         /// <summary>1 = burning, 0 = out (nightfall).</summary>
         public float Burn = 1f;
 
+        float _gust;
+        /// <summary>A blast of air: the flame lies down, almost dies and recovers.</summary>
+        public void Gust(float k) => _gust = Mathf.Max(_gust, k);
+
         Animator _anim;
         Transform _upper, _lower, _hand, _head, _stick, _flameAt;
         ParticleSystem _flame;
@@ -79,7 +83,8 @@ namespace MazeRunner
             float t = Time.time;
             float gust = Mathf.PerlinNoise(_seed, t * 3.4f), fast = Mathf.PerlinNoise(_seed + 9f, t * 11f);
             float flicker = 0.88f + 0.2f * gust + (fast - 0.5f) * (0.10f + 0.5f * Fear);
-            float power = Burn * flicker * (1f - 0.22f * Fear);
+            _gust = Mathf.MoveTowards(_gust, 0f, Time.deltaTime * 1.4f);
+            float power = Burn * flicker * (1f - 0.22f * Fear) * (1f - 0.62f * _gust * (0.75f + 0.5f * fast));
 
             var p = _flameAt.position + up * 0.18f;
             // Steady enough to read the floor, alive enough that every shadow breathes.

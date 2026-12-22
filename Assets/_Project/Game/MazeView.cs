@@ -235,7 +235,7 @@ namespace MazeRunner
         void Update()
         {
             if (_markers.Count == 0) return;
-            float pulse = 0.8f + 0.2f * Mathf.Sin(Time.time * 14f);
+            float pulse = Music.Beat > 0f ? 0.62f + 0.55f * Music.Beat : 0.8f + 0.2f * Mathf.Sin(Time.time * 14f);
             _warnClose.SetColor("_Color", new Color(1f, 0.2f, 0.1f, 2.8f * pulse));
             _warnOpen.SetColor("_Color", new Color(0.25f, 0.75f, 1f, 2.4f * pulse));
         }

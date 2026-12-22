@@ -10,13 +10,12 @@ namespace MazeRunner
     ///
     /// Rules that keep it from getting in the way:
     ///  * while the camera is away the world holds still (LevelController.Hold): no time, no distance is lost;
-    ///  * each kind of shot plays once per level per session, so retries are never slowed down;
+    ///  * the Director rations shots across levels and launches; without its blessing the moment is played live;
+    ///  * a tap skips any shot;
     ///  * everything except the endings can be switched off in the settings.
     /// </summary>
     public sealed class Cinema : MonoBehaviour
     {
-        static readonly HashSet<string> Seen = new();
-
         LevelController _lv;
         CameraRig _rig;
         Coroutine _run;
@@ -24,7 +23,6 @@ namespace MazeRunner
         /// <summary>A take-over shot (camera away from the runner) is playing.</summary>
         public bool Busy { get; private set; }
 
-        public static bool Force; // editor automation: replay shots already seen
 
         public static Cinema Add(LevelController lv, CameraRig rig)
         {
@@ -35,14 +33,6 @@ namespace MazeRunner
 
         bool Enabled => Save.D.Cinema;
 
-        bool First(string kind)
-        {
-            if (Force) return true;
-            // Escape runs share one key per kind and four mazes, so an endless run is not an endless movie.
-            string key = _lv.Cfg.IsEscape ? $"{kind}/esc/{_lv.Cfg.Seed - _lv.Cfg.Level * 15485863}/{_lv.Cfg.Level / 4}" : $"{kind}/{_lv.Cfg.Chapter}/{_lv.Cfg.Level}";
-            return Seen.Add(key);
-        }
-
         static float Ease(float t) => t * t * (3f - 2f * t);
 
         void Update()
@@ -50,9 +40,45 @@ namespace MazeRunner
             _nearWait -= Flow.RealDelta;
             _slipWait -= Flow.RealDelta;
             UpdateRun();
+            if (Busy) { _shotT += Flow.RealDelta; if (_shotT > 0.3f && Tapped()) { Skip(); return; } }
             if (_hunter == null) return;
             if (!_hunter.Chasing || _hunter.Frozen || _lv.State != LevelController.Phase.Playing) { _hunter = null; return; }
-            if (EntranceOf(_hunter, out var cell)) { var e = _hunter; _hunter = null; if (!Busy && First("spotted")) Play(SpottedShot(e, cell), true); }
+            if (EntranceOf(_hunter, out var cell)) { var e = _hunter; _hunter = null; Meet(e, cell); }
+        }
+
+        float _shotT; System.Action _onSkip; bool _ending;
+        readonly List<GameObject> _props = new();
+
+        static bool Tapped()
+        {
+            var ts = UnityEngine.InputSystem.Touchscreen.current;
+            if (ts != null) foreach (var t in ts.touches) if (t.press.wasPressedThisFrame) return true;
+            var m = UnityEngine.InputSystem.Mouse.current;
+            return m != null && m.leftButton.wasPressedThisFrame;
+        }
+
+        /// <summary>The player has seen enough: back to the game at once, with everything the shot was going to do done.</summary>
+        public void Skip()
+        {
+            if (!Busy || _run == null || _aftermath) return;
+            StopCoroutine(_run); _run = null;
+            _onSkip?.Invoke(); _onSkip = null;
+            if (_ending) { Busy = false; ScreenFx.I.Black = _lv.State == LevelController.Phase.Lost ? 1f : 0f; _lv.EndNow(); return; }
+            _run = StartCoroutine(FlyBack());
+        }
+
+        IEnumerator FlyBack()
+        {
+            var pose = _rig.Shot; float w = _rig.ShotWeight; float slow = Flow.Slow;
+            _lv.Player.ShowBody(true); ScreenFx.I.Bars = 0f; ScreenFx.I.Card(null, null);
+            for (float t = 0; t < 0.25f; t += Flow.RealDelta) { float k = t / 0.25f; _rig.SetShot(pose, w * Ease(1f - k)); Flow.Slow = Mathf.Lerp(slow, 0.8f, k); yield return null; }
+            Release();
+        }
+
+        Transform Prop(string name, Vector3 at)
+        {
+            var go = new GameObject(name); go.transform.SetParent(_lv.transform, false); go.transform.position = at;
+            _props.Add(go); return go.transform;
         }
 
         Enemy _hunter;
@@ -72,10 +98,10 @@ namespace MazeRunner
             return best < 2.9f;
         }
 
-        void Play(IEnumerator shot, bool takeOver)
+        void Play(IEnumerator shot, bool takeOver, System.Action onSkip = null, bool ending = false)
         {
             if (_run != null) StopCoroutine(_run);
-            Busy = takeOver;
+            Busy = takeOver; _shotT = 0f; _onSkip = onSkip; _ending = ending;
             _run = StartCoroutine(Wrap(shot));
         }
 
@@ -88,7 +114,9 @@ namespace MazeRunner
         void Release()
         {
             Busy = false; _run = null;
-            _lv.Hold = false;
+            _lv.Hold = false; _onSkip = null;
+            foreach (var p in _props) if (p != null) Destroy(p);
+            _props.Clear();
             _lv.Player.ShowBody(true);
             _rig.ClearShot();
             Flow.Slow = 1f;
@@ -103,6 +131,28 @@ namespace MazeRunner
         // ── the last sprint: the gate is close and time (or a spider) is closer ──
         float _runCheck, _runDark, _tremor; List<Vector2Int> _runPath;
 
+        bool _sprint; Vector3 _walkAt; Vector3 _walkDir; float _walkT;
+        public bool Sprinting => _sprint;
+
+        /// <summary>Shoulder view: the camera turns only after the runner has clearly taken a new corridor.</summary>
+        void Walk()
+        {
+            var p = _lv.Player.transform.position; p.y = 0f;
+            if (_walkDir == Vector3.zero) { _walkDir = AxisOf(_lv.Player.transform.forward); _walkAt = p; }
+            var go = p - _walkAt; go.y = 0f;
+            _walkT += Flow.RealDelta;
+            if (go.magnitude > 1.7f || _walkT > 0.9f)
+            {
+                var axis = AxisOf(go);
+                bool back = Vector3.Dot(axis, _walkDir) < -0.5f;
+                if (go.magnitude > (back ? 2.6f : 1.5f)) _walkDir = axis;
+                if (!back || go.magnitude > 2.6f || _walkT > 1.6f) { _walkAt = p; _walkT = 0f; }
+            }
+            _rig.RunDir = _walkDir;
+        }
+
+        static Vector3 AxisOf(Vector3 d) => Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(d.z));
+
         void UpdateRun()
         {
             if (_lv.State != LevelController.Phase.Playing) return; // the endings start from whatever view there is
@@ -114,7 +164,7 @@ namespace MazeRunner
                 int cells = _runPath?.Count ?? 99;
                 bool chased = false;
                 foreach (var e in _lv.Enemies) chased |= e.Chasing && !e.Frozen;
-                want = _rig.Running ? cells <= 11 : (_lv.TimeLeft <= 10f && cells <= 8) || (chased && cells <= 5 && cells >= 2);
+                want = _sprint ? cells <= 11 : (_lv.TimeLeft <= 10f && cells <= 8) || (chased && cells <= 5 && cells >= 2);
                 if (want)
                 {
                     Vector3 C(int i) => i < cells ? MazeView.CellCenter(_runPath[i]) : _lv.Gate.Threshold + _lv.Gate.Outward * (2f + 4f * (i - cells));
@@ -122,16 +172,18 @@ namespace MazeRunner
                     if (d.sqrMagnitude > 0.2f) _rig.RunDir = d.normalized;
                 }
             }
-            if (want && !_rig.Running)
+            if (want && !_sprint)
             {
                 Sfx.I?.WhooshIn(); Sfx.I?.Boom(0.8f); Sfx.Vibrate();
                 _rig.Kick(9f); _lv.Say(Loc.Get("run"));
             }
-            _rig.Running = want;
+            _sprint = want;
+            if (!want && Save.D.Shoulder) { Walk(); _rig.Running = true; _rig.Close = true; }
+            else { _rig.Running = want; if (want) _rig.Close = false; }
             // The sky goes out with the clock and the stones start to shiver.
             float dark = want ? 0.62f * Mathf.InverseLerp(10f, 1f, _lv.TimeLeft) : 0f;
             _runDark = Mathf.MoveTowards(_runDark, dark, Flow.RealDelta * 0.5f);
-            if (MazeLight.I != null) { MazeLight.I.Night = _runDark; if (!Busy) MazeLight.I.Fill = want ? 0.5f : 0f; }
+            if (MazeLight.I != null) { MazeLight.I.Night = _runDark; if (!Busy) MazeLight.I.Fill = want ? 0.5f : Save.D.Shoulder ? 0.35f : 0f; }
             _tremor -= Flow.RealDelta;
             if (want && _tremor <= 0f)
             {
@@ -145,6 +197,46 @@ namespace MazeRunner
         {
             e.Rear(0.4f, 0.5f);
             if (Enabled) _hunter = e;
+        }
+
+        void Meet(Enemy e, Vector2Int cell)
+        {
+            if (Busy) return;
+            int n = Director.Count(Scene.Spotted);
+            if (Director.Allow(Scene.Spotted)) Play(n % 2 == 1 && StalkClear(e) ? StalkShot(e) : SpottedShot(e, cell), true);
+            else if (_run == null) { Sfx.I?.Sting(); Play(Breath(0.45f, 0.55f), false); }
+        }
+
+        /// <summary>The view over her back works only down one straight corridor with room behind her.</summary>
+        bool StalkClear(Enemy e)
+        {
+            Vector3 you = _lv.Player.transform.position, her = e.transform.position, d = you - her; d.y = 0f;
+            if (Mathf.Min(Mathf.Abs(d.x), Mathf.Abs(d.z)) > 1.1f || d.magnitude < 5f) return false;
+            var dir = AxisOf(d);
+            return Clear(her + Vector3.up * 1.2f, -dir, 3.4f) > 1.6f && !Physics.Linecast(her - dir * 1.2f + Vector3.up * 1.6f, you + Vector3.up * 1.6f - dir * 0.6f, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>From behind her: the legs unfold, and far down the corridor there is a small light. That is you.</summary>
+        IEnumerator StalkShot(Enemy e)
+        {
+            _lv.Hold = true; ScreenFx.I.Bars = 1f;
+            Sfx.I?.WhooshIn(); Sfx.I?.Sting();
+            var you = _lv.Player.transform.position; var dir = you - e.transform.position; dir.y = 0f;
+            dir = Mathf.Abs(dir.x) > Mathf.Abs(dir.z) ? new Vector3(Mathf.Sign(dir.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(dir.z));
+            float room = Clear(e.transform.position + Vector3.up * 1.2f, -dir, 3.4f); var side = Vector3.Cross(Vector3.up, dir);
+            CamPose P(float k) => CamPose.LookAt(e.transform.position - dir * (Mathf.Max(0.5f, room - 0.3f) - 0.5f * k) + side * (0.55f - 0.25f * k) + Vector3.up * (1.75f - 0.35f * k), you + Vector3.up * 0.9f, 60f - 14f * k);
+            MazeLight.I.Focus = you;
+            const float dive = 0.45f, hold = 0.85f, back = 0.4f;
+            for (float t = 0; t < dive + hold; t += Flow.RealDelta)
+            {
+                float k = Mathf.Clamp01(t / dive);
+                Flow.Slow = Mathf.Lerp(1f, 0.2f, k); MazeLight.I.Fill = 1.1f * k;
+                if (t > dive && t - Flow.RealDelta <= dive) { e.Rear(hold, 0.8f); Sfx.I?.Hiss(); _rig.Shake(0.2f); }
+                _rig.SetShot(P(Ease(Mathf.Clamp01((t - dive * 0.6f) / hold))), Ease(k));
+                yield return null;
+            }
+            Sfx.I?.WhooshOut();
+            for (float t = 0; t < back; t += Flow.RealDelta) { MazeLight.I.Fill = 1.1f * (1f - t / back); _rig.SetShot(P(1f), Ease(1f - t / back)); yield return null; }
         }
 
         IEnumerator SpottedShot(Enemy e, Vector2Int cell)
@@ -167,7 +259,7 @@ namespace MazeRunner
             bool screen = _lv.Maze.InBounds(cell) && _lv.Maze.HasWall(ShiftPlanner.EdgeBetween(cell, cell + step));
             var wall = spot + axis * (MazeView.Cell * 0.5f - MazeView.Thick * 0.5f);
             float tease = screen && Vector3.Distance(e.transform.position, spot) > 1.6f ? 0.75f : 0f;
-            var lamp = new GameObject("ShadowLight").transform; lamp.SetParent(_lv.transform, false); lamp.position = spot + Vector3.up;
+            var lamp = Prop("ShadowLight", spot + Vector3.up);
             var glow = MazeLight.I.AddAccent(lamp, Vector3.zero, new Color(1f, 0.42f, 0.24f), 6f, 0f);
             void Shade()
             {
@@ -209,6 +301,24 @@ namespace MazeRunner
             _rig.Shake(0.35f); ScreenFx.I.Warp = 0.45f;
             Sfx.Vibrate();
             float from = fov;
+            // The first time in each world the film stops and introduces her properly.
+            int who = Mathf.Clamp(_lv.Cfg.ThemeIndex, 0, 2); bool introduce = Director.Once("card" + who);
+            if (introduce)
+            {
+                for (float t = 0; t < 0.42f; t += Flow.RealDelta)
+                {
+                    e.Stage(cell, face, Flow.RealDelta); Shade();
+                    aim = Vector3.Lerp(aim, e.HeadPos + Vector3.down * 0.15f, 1f - Mathf.Exp(-9f * Flow.RealDelta));
+                    fov = Mathf.Lerp(from, Close(), Ease(t / 0.42f)); _rig.SetShot(P(), 1f);
+                    yield return null;
+                }
+                Flow.Slow = 0.01f; Sfx.I?.Slam(aim, true); Sfx.I?.Boom(); Sfx.Vibrate();
+                ScreenFx.I.FlashColor = new Color(1f, 0.9f, 0.8f); ScreenFx.I.Flash = 0.7f;
+                ScreenFx.I.Card(Loc.Get("card" + who), Loc.Get("card_sub" + who));
+                float still = fov;
+                for (float t = 0; t < 1.7f; t += Flow.RealDelta) { fov = still - 1.2f * t; Shade(); _rig.SetShot(P(), 1f); yield return null; }
+                ScreenFx.I.Card(null, null); Flow.Slow = 0.22f; from = fov; Sfx.I?.Screech(0.8f);
+            }
             for (float t = 0; t < stare; t += Flow.RealDelta)
             {
                 e.Stage(cell, face, Flow.RealDelta); Shade();
@@ -243,15 +353,26 @@ namespace MazeRunner
             foreach (var s in plan) if ((MazeView.EdgeCenter(s.Close) - _lv.Player.transform.position).sqrMagnitude < 6f * 6f) return false;
             // The rising wall nearest to the runner that has room for a camera in front of it.
             float best = float.MaxValue; CamPose pose = default; bool ok = false; Edge wall = default;
+            // …and only when the stone cuts the runner's own way out. Any other wall is scenery.
+            var way = MazePath.Find(_lv.Maze, _lv.Player.Cell, _lv.ObjectiveCell);
             foreach (var s in plan)
             {
+                if (!Director.Force && !OnWay(way, s.Close, 9)) continue;
                 var c = MazeView.EdgeCenter(s.Close);
                 float d = (c - _lv.Player.transform.position).sqrMagnitude;
                 if (d < best && WallPose(s.Close, out var p)) { best = d; pose = p; ok = true; wall = s.Close; }
             }
-            if (!ok || !First("shift")) return false;
+            if (!ok || !Director.Allow(Scene.Shift)) return false;
             Play(ShiftShot(pose, wall), true);
+            _lv.Say(Loc.Get("way_closed"));
             return true;
+        }
+
+        static bool OnWay(List<Vector2Int> way, Edge e, int cells)
+        {
+            if (way == null) return false;
+            for (int i = 0; i + 1 < way.Count && i < cells; i++) if (ShiftPlanner.EdgeBetween(way[i], way[i + 1]).Equals(e)) return true;
+            return false;
         }
 
         bool WallPose(Edge e, out CamPose pose)
@@ -286,8 +407,7 @@ namespace MazeRunner
             var foot = MazeView.EdgeCenter(wall);
             var toCam = pose.Pos - foot; toCam.y = 0f; toCam = toCam.normalized;
             // Heat escaping from the crack: a low light that throws the relief of the stones upwards.
-            var lamp = new GameObject("CrackLight").transform; lamp.SetParent(_lv.transform, false);
-            lamp.position = foot + toCam * 1.25f + Vector3.up * 0.35f;
+            var lamp = Prop("CrackLight", foot + toCam * 1.25f + Vector3.up * 0.35f);
             var glow = MazeLight.I.AddAccent(lamp, Vector3.zero, new Color(1f, 0.62f, 0.34f), 7.5f, 0f);
             MazeLight.I.Focus = foot;
             CamPose Look(float height, float push) { var p = pose.Pos + toCam * push; return CamPose.LookAt(p, foot + Vector3.up * height, 64f); }
@@ -337,7 +457,8 @@ namespace MazeRunner
             Sfx.I?.Slip();
             if (!Enabled || Busy || _slipWait > 0f) return;
             _slipWait = 6f;
-            Play(SlipShot(wall), true);
+            if (Director.Allow(Scene.Slip)) Play(SlipShot(wall), true);
+            else Play(Breath(0.35f, 0.5f), false);
         }
 
         IEnumerator SlipShot(Vector3 wall)
@@ -371,7 +492,34 @@ namespace MazeRunner
         {
             if (!Enabled || Busy || _run != null || _nearWait > 0f) return;
             _nearWait = 9f;
-            Play(NearShot(), false);
+            if (Director.Allow(Scene.NearMiss, interrupts: false)) Play(NearShot(), false);
+            else { _rig.Shake(0.2f); Sfx.I?.Boom(0.35f); }
+        }
+
+        /// <summary>A held breath: time thickens for a moment, the camera leans in, control never leaves the player.</summary>
+        IEnumerator Breath(float slow, float length)
+        {
+            for (float t = 0; t < length; t += Flow.RealDelta)
+            {
+                Flow.Slow = Mathf.Lerp(slow, 1f, Ease(Mathf.Clamp01((t / length - 0.35f) / 0.65f)));
+                _rig.Tighten = 0.9f;
+                yield return null;
+            }
+        }
+
+        // ── a wall has just landed next to the runner ───────────────────────────
+        /// <summary>Live reaction: the blow pushes the camera, blows on the torch and stops time for a blink.</summary>
+        public void Blast(Vector3 at)
+        {
+            var away = _lv.Player.transform.position - at; away.y = 0f;
+            float k = 1f - Mathf.Clamp01((away.magnitude - 1.5f) / 9.5f);
+            if (k <= 0f || Busy) return;
+            _lv.Player.Torch.Gust(k);
+            if (!Enabled) return;
+            _rig.Push(away.normalized * (1.1f * k) + Vector3.down * (0.5f * k));
+            _rig.Kick(5f * k);
+            ScreenFx.I.Warp = Mathf.Max(ScreenFx.I.Warp, 0.22f * k);
+            if (k > 0.45f && _run == null) Play(Breath(Mathf.Lerp(0.75f, 0.35f, k), 0.3f), false);
         }
 
         IEnumerator NearShot()
@@ -390,9 +538,10 @@ namespace MazeRunner
         // ── the key turns somewhere far away ────────────────────────────────────
         public bool GateOpens(ExitGate gate)
         {
-            if (!Enabled || Busy || !First("gate")) return false;
+            if (!Enabled || Busy) return false;
             foreach (var e in _lv.Enemies) if (e.Chasing) return false;
-            Play(GateShot(gate), true);
+            if (!Director.Allow(Scene.Gate)) return false;
+            Play(GateShot(gate), true, () => { if (!gate.Open) gate.SetOpen(true); });
             return true;
         }
 
@@ -422,8 +571,75 @@ namespace MazeRunner
         /// <summary>Caught: the last thing the runner sees. Returns the length in real seconds.</summary>
         public float Caught(Enemy e)
         {
-            Play(CaughtShot(e), true);
-            return 2.35f;
+            // The full nightmare is rare; most of the time death is a blink, and never the same one twice in a row.
+            if (Director.Allow(Scene.Caught)) { Play(CaughtShot(e), true, null, true); return 2.35f; }
+            _alt = !_alt;
+            Play(_alt ? HunterEyesShot(e) : SnatchShot(e), true, null, true);
+            return _alt ? 1.25f : 1.0f;
+        }
+
+        static bool _alt;
+
+        /// <summary>Through her eyes: the runner turns around too late.</summary>
+        IEnumerator HunterEyesShot(Enemy e)
+        {
+            _lv.Hold = true;
+            var pl = _lv.Player.transform; var dir = AxisTo(e.transform.position);
+            float room = Mathf.Clamp(Clear(pl.position + Vector3.up, dir, 4.4f), 1.5f, 3.8f);
+            pl.rotation = Quaternion.LookRotation(dir, Vector3.up);
+            e.Puppet(pl.position + dir * (room + 3f), -dir, 0f); // out of the picture: we are looking out of her head
+            ScreenFx.I.Bars = 1f; ScreenFx.I.Fear = 1f; ScreenFx.I.Black = 0f; ScreenFx.I.Warp = 0.8f;
+            MazeLight.I.Fill = 1.1f; MazeLight.I.Focus = pl.position;
+            Sfx.I?.Screech(1f); Sfx.I?.Boom(); Sfx.Vibrate();
+            const float rush = 0.62f;
+            for (float t = 0; t < rush; t += Flow.RealDelta)
+            {
+                float k = t / rush; k *= k;
+                Flow.Slow = 0.25f;
+                var p = pl.position + dir * Mathf.Lerp(room - 0.2f, 0.75f, k) + Vector3.up * (Mathf.Lerp(0.55f, 1.45f, k) + 0.07f * Mathf.Abs(Mathf.Sin(t * 34f)));
+                var pose = CamPose.LookAt(p, pl.position + Vector3.up * Mathf.Lerp(1.05f, 1.5f, k), Mathf.Lerp(72f, 92f, k));
+                pose.Rot *= Quaternion.Euler(0f, 0f, Mathf.Sin(t * 17f) * 5f);
+                _rig.SetShot(pose, 1f);
+                yield return null;
+            }
+            yield return Lights(0.62f);
+        }
+
+        /// <summary>No warning at all: a blow, the floor, the dark.</summary>
+        IEnumerator SnatchShot(Enemy e)
+        {
+            _lv.Hold = true;
+            var pl = _lv.Player.transform; var dir = AxisTo(e.transform.position);
+            float room = Mathf.Clamp(Clear(pl.position + Vector3.up, dir, 4.4f), 1.5f, 2.6f);
+            var g = pl.position; g.y = 0f; var eye = g + Vector3.up * 1.4f;
+            _lv.Player.ShowBody(false);
+            ScreenFx.I.Bars = 1f; ScreenFx.I.Fear = 1f; ScreenFx.I.Warp = 1f;
+            Sfx.I?.Screech(1f); Sfx.Vibrate();
+            const float leap = 0.36f;
+            for (float t = 0; t < leap; t += Flow.RealDelta)
+            {
+                float k = t / leap; Flow.Slow = 0.3f;
+                e.Puppet(g + dir * Mathf.Lerp(room, 0.8f, k * k) + Vector3.up * (0.7f * k), -dir, Mathf.Lerp(1f, 0.6f, k));
+                _rig.Shake(0.55f);
+                _rig.SetShot(CamPose.LookAt(eye, e.HeadPos, Mathf.Lerp(58f, 80f, k)), 1f);
+                yield return null;
+            }
+            yield return Lights(0.62f);
+        }
+
+        IEnumerator Lights(float length)
+        {
+            ScreenFx.I.FlashColor = new Color(0.55f, 0f, 0f); ScreenFx.I.Flash = 0.8f; ScreenFx.I.Claw(); ScreenFx.I.Warp = 1f;
+            Sfx.I?.Slam(_rig.transform.position, true); Sfx.Vibrate();
+            for (float t = 0; t < length; t += Flow.RealDelta) { ScreenFx.I.Black = Ease(Mathf.Clamp01((t - 0.05f) / 0.3f)); yield return null; }
+            yield return Hang();
+        }
+
+        Vector3 AxisTo(Vector3 at)
+        {
+            var d = at - _lv.Player.transform.position; d.y = 0f;
+            if (d.sqrMagnitude < 0.02f) d = -_lv.Player.transform.forward;
+            return Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(d.z));
         }
 
         IEnumerator CaughtShot(Enemy e)
@@ -484,11 +700,12 @@ namespace MazeRunner
         /// <summary>Time is up: the torch dies and the dark opens its eyes.</summary>
         public float NightFalls()
         {
-            Play(NightShot(), true);
-            return 4.0f;
+            bool full = Director.Allow(Scene.Night);
+            Play(NightShot(full ? 1f : 0.5f), true, null, true);
+            return full ? 4.0f : 2.2f;
         }
 
-        IEnumerator NightShot()
+        IEnumerator NightShot(float length)
         {
             _lv.Hold = true;
             var pl = _lv.Player.transform;
@@ -514,7 +731,7 @@ namespace MazeRunner
                 pair.gameObject.SetActive(false);
                 eyes.Add((pair, 1.35f + i * 0.075f + (float)rng.NextDouble() * 0.3f));
             }
-            for (float t = 0; t < 3.35f; t += Flow.RealDelta)
+            for (float t = 0; t < 3.35f; t += Flow.RealDelta / length)
             {
                 Flow.Slow = Mathf.Lerp(0.8f, 0.3f, Mathf.Clamp01(t));
                 float sputter = t < 0.9f ? 1f - 0.75f * Mathf.PerlinNoise(t * 14f, 3f) * Mathf.Clamp01(t * 2f) : Mathf.Clamp01(1.25f - t) * 0.6f;
@@ -530,7 +747,7 @@ namespace MazeRunner
                     tr.localScale = new Vector3(1f, open, 1f);
                     tr.rotation = _rig.transform.rotation;
                     var gap = _rig.transform.position - tr.position;
-                    if (t > 2.6f && gap.magnitude > 1.9f) tr.position += gap.normalized * (Flow.RealDelta * 4.5f);
+                    if (t > 2.6f && gap.magnitude > 1.9f) tr.position += gap.normalized * (Flow.RealDelta / length * 4.5f);
                 }
                 yield return null;
             }
@@ -543,18 +760,22 @@ namespace MazeRunner
         /// <summary>Out! Low behind the runner, into the light.</summary>
         public float Escaped(ExitGate gate)
         {
-            Play(EscapeShot(gate), true);
+            int v = Director.Count(Scene.Win); Director.Allow(Scene.Win, interrupts: false);
+            Play(EscapeShot(gate, v % 3, v % 2 == 0 ? 1f : -1f), true, null, true);
             return 1.75f;
         }
 
-        IEnumerator EscapeShot(ExitGate gate)
+        IEnumerator EscapeShot(ExitGate gate, int variant, float flip)
         {
-            var pl = _lv.Player.transform; var o = gate.Outward; var side = Vector3.Cross(Vector3.up, o);
+            var pl = _lv.Player.transform; var o = gate.Outward; var side = Vector3.Cross(Vector3.up, o) * flip;
             ScreenFx.I.Bars = 1f; ScreenFx.I.Fear = 0f;
             for (float t = 0; t < 1.75f; t += Flow.RealDelta)
             {
                 Flow.Slow = Mathf.Lerp(1f, 0.38f, Mathf.Clamp01(t / 0.3f));
-                var pose = CamPose.LookAt(gate.Threshold - o * 2.6f + side * 0.5f + Vector3.up * 0.75f, pl.position + o * 1.5f + Vector3.up * 1.5f, 60f);
+                // Low behind the runner / rising above the gate and leaving the maze below / racing along at the shoulder.
+                var pose = variant == 0 ? CamPose.LookAt(gate.Threshold - o * 2.6f + side * 0.5f + Vector3.up * 0.75f, pl.position + o * 1.5f + Vector3.up * 1.5f, 60f)
+                    : variant == 1 ? CamPose.LookAt(gate.Threshold - o * (2.2f + 1.6f * t) + side * 0.4f + Vector3.up * (3.4f + 1.5f * t), pl.position + o * 1.2f + Vector3.up * 0.8f, 58f)
+                    : CamPose.LookAt(pl.position - o * 1.9f + side * 0.62f + Vector3.up * 1.75f, pl.position + o * 6f + Vector3.up * 1.4f, 66f);
                 _rig.SetShot(pose, Ease(Mathf.Clamp01(t / 0.5f)));
                 if (t > 1.0f) { ScreenFx.I.FlashColor = Color.Lerp(_lv.ExitColor, Color.white, 0.6f); ScreenFx.I.Flash = Mathf.Clamp01((t - 1.0f) / 0.6f) * 0.92f; }
                 yield return null;
@@ -562,7 +783,8 @@ namespace MazeRunner
         }
 
         // ── afterwards: the whole run from above, and how little was missing ────
-        public void Aftermath(List<Vector2Int> route, Vector3 goal, bool key) => Play(AftermathShot(route, goal, key), true);
+        public void Aftermath(List<Vector2Int> route, Vector3 goal, bool key) { _aftermath = true; Play(AftermathShot(route, goal, key), true); }
+        bool _aftermath;
 
         IEnumerator AftermathShot(List<Vector2Int> route, Vector3 goal, bool key)
         {
@@ -678,8 +900,7 @@ namespace MazeRunner
             if (!Physics.Linecast(me + Vector3.up * 1.4f, foot - dir * 0.6f + Vector3.up * 1.4f, ~0, QueryTriggerInteraction.Ignore) || !WallPose(swap.Close, out pose))
                 pose = CamPose.LookAt(me - dir * Mathf.Min(2.3f, Clear(me + Vector3.up * 1.7f, -dir, 2.6f) - 0.2f) - side * 0.75f + Vector3.up * 1.95f, foot + Vector3.up * 1.0f, 56f);
 
-            var lamp = new GameObject("CrackLight").transform; lamp.SetParent(_lv.transform, false);
-            lamp.position = foot - dir * 1.2f + Vector3.up * 0.4f;
+            var lamp = Prop("CrackLight", foot - dir * 1.2f + Vector3.up * 0.4f);
             var glow = MazeLight.I.AddAccent(lamp, Vector3.zero, new Color(1f, 0.62f, 0.34f), 8f, 0f);
             MazeLight.I.Focus = foot;
 

@@ -45,6 +45,7 @@ namespace MazeRunner
             ScreenFx.Create(Canvas);
             gameObject.AddComponent<QualityGuard>();
             Sfx.Create(transform);
+            Music.Create(transform);
             Store.Create(transform);
             Store.Unlocked += () => { Toast(Loc.Get("thanks")); Refresh(); };
             Store.Failed += msg => Toast(msg);
@@ -160,7 +161,16 @@ namespace MazeRunner
             if (lv >= LevelConfig.LevelsPerChapter) { ch++; lv = 0; }
             if (ch >= LevelConfig.ChapterCount) { ShowLevels(_current.Chapter); return; }
             if (Save.Paywalled(ch, lv)) { ShowLevels(ch); ShowUnlock(); return; }
+            // Five levels in, the player knows whether they like the game: show them what lies below.
+            if (_current.Chapter == 0 && lv >= 5 && !Save.FullUnlocked && Save.StarsOf(1, 0) == 0 && Director.Once("world1")) { ShowNewWorld(LevelConfig.For(ch, lv)); return; }
             Play(LevelConfig.For(ch, lv));
+        }
+
+        /// <summary>The offer stands in the world itself: the Sewers are already around the runner.</summary>
+        void ShowNewWorld(LevelConfig later)
+        {
+            BuildWorld(LevelConfig.For(1, 14), showcase: true);
+            Screens.NewWorld(NewScreen("NewWorld", () => Play(later)), () => Play(LevelConfig.For(1, 0)), () => Play(later));
         }
 
         public void Retry()
@@ -205,7 +215,7 @@ namespace MazeRunner
             Screens.Result(NewOverlay("Result", dim: r.Won), r);
             AnnounceNewSkins();
             // A taste of the next world for those who like this one.
-            if (r.Won && r.Cfg.Chapter == 0 && r.Cfg.Level is 4 or 11 or 19 && !Save.FullUnlocked && Save.StarsOf(1, 0) == 0)
+            if (r.Won && r.Cfg.Chapter == 0 && r.Cfg.Level is 11 or 19 && !Save.FullUnlocked && Save.StarsOf(1, 0) == 0)
                 Screens.FloatingToast(Canvas, Loc.F("trial_hint", Save.TrialLevels), top: true);
         }
 

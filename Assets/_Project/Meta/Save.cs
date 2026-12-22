@@ -22,6 +22,12 @@ namespace MazeRunner
         public int EscapeBest;
         public int EscapeRuns;
         public int Skin;
+        public bool Shoulder;        // camera behind the runner for the whole level
+        // The director's memory: what has been shown, and when (in seconds of play).
+        public int[] SceneCount;
+        public float[] SceneAt;
+        public float PlayTime, LastScene;
+        public System.Collections.Generic.List<string> Once = new();
     }
 
     /// <summary>Single JSON blob in PlayerPrefs. Small, versioned, survives app updates.</summary>

@@ -80,6 +80,13 @@ namespace MazeRunner
                 _key.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(70, 70), new Vector2(30 + _lv.ShardsTotal * 76, 0), new Vector2(0, 0.5f));
             }
 
+            var eye = IconButton(_root, Eye, ToggleView, 104);
+            eye.GetComponent<RectTransform>().Place(new Vector2(1, 0), new Vector2(116, 116), new Vector2(-107, 280));
+            _eye = eye.transform.GetChild(0).GetComponent<Image>();
+            _eye.color = Save.D.Shoulder ? Amber : Ink;
+            _eye.rectTransform.Fill(16f);
+            eye.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
+
             // Objective arrow.
             _arrowImg = Image(_root, "Objective", Arrow, Teal);
             _arrow = _arrowImg.rectTransform;
@@ -88,6 +95,15 @@ namespace MazeRunner
 
             BuildDash();
             _toastRoot = Node(_root, "Toasts").Place(new Vector2(0.5f, 1), new Vector2(1200, 120), new Vector2(0, -240));
+        }
+
+        Image _eye;
+
+        void ToggleView()
+        {
+            Save.D.Shoulder = !Save.D.Shoulder; Save.Flush();
+            _eye.color = Save.D.Shoulder ? Amber : Ink;
+            Sfx.I?.WhooshIn();
         }
 
         void BuildDash()

@@ -205,6 +205,7 @@ namespace MazeRunner.EditorTools
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var imp = (AudioImporter)AssetImporter.GetAtPath(path);
                 var set = imp.defaultSampleSettings;
+                if (path.Contains("/Music/")) { ConfigureMusic(imp); continue; }
                 bool loop = path.Contains("ambience") || path.EndsWith("/wind.wav");
                 var want = new AudioImporterSampleSettings
                 {
@@ -326,6 +327,16 @@ namespace MazeRunner.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
+        /// <summary>Layers must start on the same sample: kept compressed in memory, never streamed.</summary>
+        static void ConfigureMusic(AudioImporter imp)
+        {
+            var s = imp.defaultSampleSettings;
+            if (s.compressionFormat == AudioCompressionFormat.Vorbis && s.loadType == AudioClipLoadType.CompressedInMemory && Mathf.Abs(s.quality - 0.5f) < 0.01f && s.sampleRateSetting == AudioSampleRateSetting.PreserveSampleRate && !imp.forceToMono) return;
+            s.compressionFormat = AudioCompressionFormat.Vorbis; s.loadType = AudioClipLoadType.CompressedInMemory; s.quality = 0.5f;
+            s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate; s.preloadAudioData = true;
+            imp.forceToMono = false; imp.defaultSampleSettings = s; imp.SaveAndReimport();
+        }
+
         static void ConfigurePlayer()
         {
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -338,9 +349,9 @@ namespace MazeRunner.EditorTools
             // 32-bit too: many budget phones run 32-bit Android and reject arm64-only packages as "invalid".
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-            PlayerSettings.bundleVersion = "1.2.0";
+            PlayerSettings.bundleVersion = "1.3.0";
             // Google Play has versionCode 21 (v1.0.0); every upload must be higher.
-            if (PlayerSettings.Android.bundleVersionCode < 23) PlayerSettings.Android.bundleVersionCode = 23;
+            if (PlayerSettings.Android.bundleVersionCode < 24) PlayerSettings.Android.bundleVersionCode = 24;
 
             const string iconPath = Root + "/Art/Icon.png";
             var imp = (TextureImporter)AssetImporter.GetAtPath(iconPath);

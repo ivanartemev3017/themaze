@@ -78,7 +78,7 @@ namespace MazeRunner.Dev
                     case "skins": App.I.ShowSkins(); yield return Frames(3); break;
                     case "escbest": Save.D.EscapeBest = int.Parse(a[1]); break;
                     case "skin": Save.D.Skin = int.Parse(a[1]); break;
-                    case "force": Cinema.Force = true; break;
+                    case "force": Director.Force = true; break;
                     case "nocine": Save.D.Cinema = false; break;
                     case "hunt": Hunt(a.Length > 1 ? int.Parse(a[1]) : 3); break;
                     case "shiftin": App.I.World.Level.DevShiftIn(F(a[1])); break;
@@ -88,7 +88,13 @@ namespace MazeRunner.Dev
                     case "slip": yield return Slip(); break;
                     case "fresh": Save.D.SeenIntro = false; Save.D.Cinema = true; break;
                     case "lock": Save.FullUnlocked = false; break;
+                    case "shoulder": Save.D.Shoulder = a[1] == "1"; break;
+                    case "trace": Music.Trace = true; break;
+                    case "real": { float until = Time.realtimeSinceStartup + F(a[1]); while (Time.realtimeSinceStartup < until) { PlayerController.BotInput = Steer(App.I.World.Level); yield return null; } PlayerController.BotInput = null; break; }
                     case "next": App.I.PlayNext(); break;
+                    case "forget": Save.D.SceneCount = null; Save.D.SceneAt = null; Save.D.PlayTime = Save.D.LastScene = 0f; Save.D.Once.Clear(); Director.Force = false; break;
+                    case "skipshot": App.I.World.Level.GetComponent<Cinema>().Skip(); break;
+                    case "scenes": Debug.Log($"[MR] scenes play={Save.D.PlayTime:F0}s counts={string.Join(",", Save.D.SceneCount ?? new int[0])}"); break;
                     case "sprint": Sprint(int.Parse(a[1])); break;
                     case "lightning": MazeLight.I.Lightning(); break;
                     case "film": yield return Film(a[1], int.Parse(a[2]), int.Parse(a[3])); break;

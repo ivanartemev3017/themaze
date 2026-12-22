@@ -38,6 +38,14 @@ namespace MazeRunner
         public static Sprite Clock => _clock ??= Make(96, ClockShape, 0);
         static Sprite _bolt;
         public static Sprite Bolt => _bolt ??= Make(96, BoltShape, 0);
+        static Sprite _eye;
+        public static Sprite Eye => _eye ??= Make(128, EyeShape, 0);
+        /// <summary>Two arcs meeting in points, with a pupil.</summary>
+        static float EyeShape(float x, float y)
+        {
+            float outer = 1.02f - Mathf.Sqrt(x * x + (Mathf.Abs(y) + 0.52f) * (Mathf.Abs(y) + 0.52f)), pupil = 0.24f - Mathf.Sqrt(x * x + y * y);
+            return Mathf.Max(Edge(Mathf.Min(outer, 0.13f - outer)), Edge(pupil));
+        }
         public static Sprite Soft => _soft ??= Make(128, (x, y) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 1.6f), 0);
 
         static float Edge(float d) => Mathf.Clamp01(d * 40f + 0.5f);
