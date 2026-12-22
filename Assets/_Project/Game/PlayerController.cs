@@ -8,17 +8,31 @@ namespace MazeRunner
     public sealed class PlayerController : MonoBehaviour
     {
         public const float RunSpeed = 5.6f;
+        public const float DashCooldown = 7f;
+        const float DashTime = 0.42f, DashSpeed = 10.5f;
 
         public bool InputEnabled;
         /// <summary>Editor automation (bot playthroughs) overrides player input when set.</summary>
         public static Vector2? BotInput;
+        /// <summary>Per-instance override: the menu runner is driven by code, not by the joystick.</summary>
+        public Vector2? Drive;
+        /// <summary>The camera is telling a story elsewhere: stand still, keep the momentum.</summary>
+        public bool Hold;
         public Vector3 Velocity { get; private set; }
+        public TorchRig Torch { get; private set; }
+        /// <summary>0..1, 1 = the dash is ready.</summary>
+        public float DashReady => Mathf.Clamp01(1f - _dashWait / DashCooldown);
+        public bool Dashing => _dash > 0f;
         public Vector2Int Cell => MazeView.WorldToCell(transform.position);
 
         CharacterController _cc;
         Animator _anim;
         float _vy;
         float _animSpeed;
+        float _dash, _dashWait;
+        Vector3 _dashDir;
+        Renderer[] _body;
+        bool _bodyShown = true;
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int MotionId = Animator.StringToHash("MotionSpeed");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
@@ -54,38 +68,31 @@ namespace MazeRunner
             {
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
+                // The model's textures are packed inside the FBX and never reached the material Unity made for it.
+                if (AssetBank.I.PlayerMat != null && r is SkinnedMeshRenderer) r.sharedMaterial = AssetBank.I.PlayerMat;
             }
 
             var skin = Skins.Current;
             var light = skin.LightOr(theme.Torch);
             Skins.TintBody(go, skin.Body);
 
-            // Torch: the only warm light in the maze.
-            var torch = new GameObject("Torch").AddComponent<Light>();
-            torch.transform.SetParent(go.transform, false);
-            torch.transform.localPosition = new Vector3(0, 3.2f, 0.4f);
-            torch.type = LightType.Point;
-            torch.color = light;
-            torch.range = lightRange;
-            torch.intensity = 9f;
-            torch.shadows = LightShadows.None;
-            torch.gameObject.AddComponent<TorchFlicker>();
-
             // Warm ring under the feet: the player stays readable on any floor.
             var ring = new GameObject("Ring");
             ring.transform.SetParent(go.transform, false);
             ring.transform.localPosition = Vector3.up * 0.06f;
-            ring.AddComponent<MeshFilter>().sharedMesh = MeshKit.FlatQuad(2.4f, 2.4f);
+            ring.AddComponent<MeshFilter>().sharedMesh = MeshKit.FlatQuad(1.9f, 1.9f);
             var rr = ring.AddComponent<MeshRenderer>();
             var rm = new Material(AssetBank.I.Glow);
             rm.SetFloat("_Shape", 0);
-            rm.SetColor("_Color", new Color(light.r, light.g, light.b, 0.7f));
+            rm.SetColor("_Color", new Color(light.r, light.g, light.b, 0.28f));
             rr.sharedMaterial = rm;
             rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             if (skin.Trail) AddTrail(go.transform, light);
 
+            pc._body = go.GetComponentsInChildren<SkinnedMeshRenderer>();
             go.SetActive(true);
+            pc.Torch = TorchRig.Add(go, light, lightRange);
             return pc;
         }
 
@@ -120,16 +127,28 @@ namespace MazeRunner
 
         void Update()
         {
-            Vector2 input = InputEnabled ? ReadInput() : Vector2.zero;
+            if (Hold) { if (_anim != null) _anim.speed = 0.25f; return; }
+            if (_anim != null) _anim.speed = 1f;
+            Vector2 input = Drive ?? (InputEnabled ? BotInput ?? ToWorld(ReadInput()) : Vector2.zero);
             float mag = Mathf.Clamp01(input.magnitude);
             var dir = new Vector3(input.x, 0, input.y);
             if (dir.sqrMagnitude > 1f) dir.Normalize();
 
             var target = dir * RunSpeed;
             Velocity = Vector3.MoveTowards(Velocity, target, RunSpeed * 12f * Time.deltaTime);
+            _dashWait -= Time.deltaTime;
+            if (_dash > 0f)
+            {
+                _dash -= Time.deltaTime;
+                if (dir.sqrMagnitude > 0.1f) _dashDir = Vector3.Slerp(_dashDir, dir.normalized, 1f - Mathf.Exp(-14f * Time.deltaTime)).normalized;
+                Velocity = _dashDir * Mathf.Lerp(RunSpeed, DashSpeed, Mathf.Clamp01(_dash / DashTime * 1.6f));
+            }
 
             _vy = _cc.isGrounded ? -2f : _vy - 20f * Time.deltaTime;
             _cc.Move((Velocity + Vector3.up * _vy) * Time.deltaTime);
+
+            var kbd = Keyboard.current;
+            if (InputEnabled && kbd != null && kbd.spaceKey.wasPressedThisFrame) TryDash();
 
             if (dir.sqrMagnitude > 0.01f)
             {
@@ -143,15 +162,49 @@ namespace MazeRunner
                 float planar = new Vector3(Velocity.x, 0, Velocity.z).magnitude;
                 _animSpeed = Mathf.Lerp(_animSpeed, planar / RunSpeed * 5.335f, 1f - Mathf.Exp(-12f * Time.deltaTime));
                 _anim.SetFloat(SpeedId, _animSpeed);
-                _anim.SetFloat(MotionId, mag > 0.05f ? Mathf.Max(0.6f, mag) : 1f);
+                _anim.SetFloat(MotionId, _dash > 0f ? 1.7f : mag > 0.05f ? Mathf.Max(0.6f, mag) : 1f);
                 _anim.SetBool(GroundedId, true);
                 _anim.SetBool(FreeFallId, false);
             }
         }
 
+        /// <summary>A burst of adrenaline: about two metres won, then seven seconds to catch your breath.</summary>
+        public bool TryDash()
+        {
+            if (!InputEnabled || Hold || _dashWait > 0f) return false;
+            _dashWait = DashCooldown;
+            _dash = DashTime;
+            _dashDir = Velocity.sqrMagnitude > 0.5f ? Velocity.normalized : transform.forward;
+            Fx.I?.Dash(transform.position, _dashDir);
+            Sfx.I?.WhooshOut();
+            App.I.Rig.Kick(7f);
+            return true;
+        }
+
+        /// <summary>Hidden while the camera looks through the runner's eyes; the torch stays in view.</summary>
+        public void ShowBody(bool on)
+        {
+            if (_bodyShown == on || _body == null) return;
+            _bodyShown = on;
+            foreach (var r in _body) if (r != null) r.enabled = on;
+        }
+
+        Vector2 _stick; float _stickYaw; bool _stickHeld;
+
+        /// <summary>
+        /// Screen direction to maze direction. The camera may turn while the thumb rests: the course holds until the
+        /// thumb really moves, and only then is it read against the picture as it is now.
+        /// </summary>
+        Vector2 ToWorld(Vector2 v)
+        {
+            if (v.sqrMagnitude < 0.02f) { _stickHeld = false; return Vector2.zero; }
+            if (!_stickHeld || Vector2.Angle(v, _stick) > 25f) { _stickHeld = true; _stick = v; _stickYaw = App.I.Rig.Yaw; }
+            float a = _stickYaw * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return new Vector2(v.x * c + v.y * s, v.y * c - v.x * s);
+        }
+
         static Vector2 ReadInput()
         {
-            if (BotInput.HasValue) return BotInput.Value;
             var v = Joystick.Value;
             var kb = Keyboard.current;
             if (kb != null)
@@ -175,18 +228,12 @@ namespace MazeRunner
         }
 
         // Animation events baked into the Starter Assets clips — must have receivers or Unity logs errors.
-        void OnFootstep(AnimationEvent e) { }
-        void OnLand(AnimationEvent e) { }
-    }
-
-    public sealed class TorchFlicker : MonoBehaviour
-    {
-        Light _l; float _base, _seed;
-        void Awake() { _l = GetComponent<Light>(); _base = _l.intensity; _seed = Random.value * 100f; }
-        void Update()
+        void OnFootstep(AnimationEvent e)
         {
-            float n = Mathf.PerlinNoise(_seed, Time.time * 3.2f);
-            _l.intensity = _base * (0.86f + 0.22f * n);
+            if (e.animatorClipInfo.weight < 0.5f || Hold) return;
+            Sfx.I?.Step();
+            Fx.I?.Step(transform.position);
         }
+        void OnLand(AnimationEvent e) { }
     }
 }

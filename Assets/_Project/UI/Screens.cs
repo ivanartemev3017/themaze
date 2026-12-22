@@ -24,8 +24,8 @@ namespace MazeRunner
             tag.rectTransform.Place(new Vector2(0, 1), new Vector2(1000, 70), new Vector2(118, -320), new Vector2(0, 1));
 
             int ch = Mathf.Clamp(Save.D.LastChapter, 0, LevelConfig.ChapterCount - 1);
-            if (!Save.ChapterOpen(ch)) ch = 0;
             int lv = Save.NextLevel(ch);
+            if (Save.Paywalled(ch, lv)) { ch = 0; lv = Save.NextLevel(0); }
 
             var play = Button(root, Loc.Get("play"), () => App.Play(LevelConfig.For(ch, lv)), Style.Primary, 64);
             play.GetComponent<RectTransform>().Place(new Vector2(0, 0), new Vector2(620, 150), new Vector2(110, 430), new Vector2(0, 0));
@@ -172,9 +172,9 @@ namespace MazeRunner
                 tab.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1), new Vector2(470, 120), new Vector2((c - 1) * 500, -50), new Vector2(0.5f, 1));
                 var name = Text(tab.transform, Loc.Get("ch" + c), 34, sel ? AmberDark : Ink, title: true);
                 name.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(460, 60), new Vector2(0, -12), new Vector2(0.5f, 1));
-                bool open = Save.ChapterOpen(c);
+                bool open = Save.ChapterOwned(c);
                 var infoColor = sel ? new Color(0.16f, 0.09f, 0.02f, 0.75f) : Muted;
-                var info = Text(tab.transform, open ? $"{Save.ChapterStars(c)}/{LevelConfig.LevelsPerChapter * 3}" : Loc.Get("locked"), 28, infoColor);
+                var info = Text(tab.transform, open ? $"{Save.ChapterStars(c)}/{LevelConfig.LevelsPerChapter * 3}" : Loc.F("trial", Save.TrialLevels), 28, infoColor);
                 info.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(460, 40), new Vector2(open ? 18 : 0, 12), new Vector2(0.5f, 0));
                 if (open)
                 {
@@ -184,10 +184,10 @@ namespace MazeRunner
             }
 
             var grid = Node(root, "Grid").Place(Mid, new Vector2(1640, 720), new Vector2(0, -70));
-            bool chapterOpen = Save.ChapterOpen(chapter);
+            bool owned = Save.ChapterOwned(chapter);
             int next = Save.NextLevel(chapter);
             const int cols = 10;
-            for (int i = 0; i < LevelConfig.LevelsPerChapter && chapterOpen; i++)
+            for (int i = 0; i < LevelConfig.LevelsPerChapter; i++)
             {
                 int lv = i;
                 int col = i % cols, row = i / cols;
@@ -212,21 +212,22 @@ namespace MazeRunner
                 }
                 else
                 {
-                    var l = Image(tile.transform, "Lock", Lock, new Color(1, 1, 1, 0.18f));
+                    bool paid = Save.Paywalled(chapter, i);
+                    var l = Image(tile.transform, "Lock", Lock, paid ? new Color(1f, 0.69f, 0.26f, 0.45f) : new Color(1, 1, 1, 0.18f));
                     l.rectTransform.Place(Mid, new Vector2(64, 64));
+                    if (paid)
+                    {
+                        var btn = tile.gameObject.AddComponent<Button>();
+                        btn.transition = Selectable.Transition.None;
+                        btn.onClick.AddListener(() => { Sfx.I?.Click(); App.ShowUnlock(); });
+                    }
                 }
             }
 
-            if (!chapterOpen)
+            if (!owned)
             {
-                var cover = Panel(root, "Cover", new Color(0.03f, 0.03f, 0.04f, 0.94f));
-                cover.rectTransform.Place(Mid, new Vector2(1100, 560), new Vector2(0, -70));
-                var l = Image(cover.transform, "Lock", Lock, Amber);
-                l.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(110, 110), new Vector2(0, -50), new Vector2(0.5f, 1));
-                var t = Text(cover.transform, Loc.Get("unlock_body"), 38, Ink);
-                t.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(860, 170), new Vector2(0, -180), new Vector2(0.5f, 1));
-                var b = Button(cover.transform, UnlockLabel(), () => Store.I?.Buy(), Style.Primary, 48);
-                b.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(620, 130), new Vector2(0, 50), new Vector2(0.5f, 0));
+                var b = Button(root, UnlockLabel(), App.ShowUnlock, Style.Primary, 40);
+                b.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(620, 100), new Vector2(0, 26), new Vector2(0.5f, 0));
             }
         }
 
@@ -250,6 +251,8 @@ namespace MazeRunner
         {
             var t = Text(card, text, 84, color, title: true);
             t.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(card.sizeDelta.x - 60, 110), new Vector2(0, y), new Vector2(0.5f, 1));
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true; t.fontSizeMin = 40; t.fontSizeMax = 84;
             return t;
         }
 
@@ -276,8 +279,9 @@ namespace MazeRunner
 
         public static void Settings(RectTransform overlay)
         {
-            var card = Card(overlay, new Vector2(760, 780));
+            var card = Card(overlay, new Vector2(860, 900));
             Heading(card, Loc.Get("settings"), Ink);
+            Toggle(card, -560, Loc.Get("cinema"), () => Save.D.Cinema, v => Save.D.Cinema = v);
             Toggle(card, -200, Loc.Get("sound"), () => Save.D.Sound, v => Save.D.Sound = v);
             Toggle(card, -320, Loc.Get("music"), () => Save.D.Music, v => Save.D.Music = v);
             Toggle(card, -440, Loc.Get("vibration"), () => Save.D.Vibration, v => Save.D.Vibration = v);
@@ -289,9 +293,9 @@ namespace MazeRunner
 
         static void Toggle(RectTransform card, float y, string label, System.Func<bool> get, System.Action<bool> set)
         {
-            var row = Node(card, label).Place(new Vector2(0.5f, 1), new Vector2(620, 100), new Vector2(0, y), new Vector2(0.5f, 1));
+            var row = Node(card, label).Place(new Vector2(0.5f, 1), new Vector2(700, 100), new Vector2(0, y), new Vector2(0.5f, 1));
             var t = Text(row, label, 44, Ink, false, TextAlignmentOptions.Left);
-            t.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(380, 80), Vector2.zero, new Vector2(0, 0.5f));
+            t.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(470, 80), Vector2.zero, new Vector2(0, 0.5f));
             Button btn = null;
             btn = Button(row, get() ? Loc.Get("on") : Loc.Get("off"), () =>
             {
@@ -330,7 +334,9 @@ namespace MazeRunner
             if (r.Cfg.IsEscape)
             {
                 Heading(card, Loc.Get("escape_over"), Danger, -50);
-                var why = Text(card, Loc.Get(r.Reason == "caught" ? "caught_sub" : "timeout_sub"), 34, Muted);
+                card.Place(new Vector2(1f, 0.5f), new Vector2(800, 900), new Vector2(-60, 0), new Vector2(1f, 0.5f));
+                string reason = r.Near ? $"{Loc.Get(r.LeftKey ? "left_key" : "left_exit")} <color=#4FE0C0>{Loc.F("metres", r.Left)}</color>" : Loc.Get(r.Reason == "caught" ? "caught_sub" : "timeout_sub");
+                var why = Text(card, reason, 34, Muted);
                 why.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(800, 60), new Vector2(0, -165), new Vector2(0.5f, 1));
                 var big = Text(card, r.EscapeMazes.ToString(), 220, r.NewBest ? Amber : Ink, title: true);
                 big.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(600, 240), new Vector2(0, -230), new Vector2(0.5f, 1));
@@ -395,11 +401,30 @@ namespace MazeRunner
             }
             else
             {
+                // The map of the run stays visible on the left (Cinema.Aftermath); the card keeps to the right.
                 bool caught = r.Reason == "caught";
-                Heading(card, Loc.Get(caught ? "caught" : "timeout"), Danger, -80);
-                var sub = Text(card, Loc.Get(caught ? "caught_sub" : "timeout_sub"), 40, Muted);
-                sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(760, 120), new Vector2(0, -220), new Vector2(0.5f, 1));
-                Stack(card, -420,
+                card.Place(new Vector2(1f, 0.5f), new Vector2(760, 860), new Vector2(-70, 0), new Vector2(1f, 0.5f));
+                Heading(card, Loc.Get(caught ? "caught" : "timeout"), Danger, -50);
+                if (r.Near)
+                {
+                    var lead = Text(card, Loc.Get(r.LeftKey ? "left_key" : "left_exit"), 36, Ink);
+                    lead.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(700, 60), new Vector2(0, -180), new Vector2(0.5f, 1));
+                    var big = Text(card, Loc.F("metres", r.Left), 170, r.LeftKey ? Gold : Teal, title: true);
+                    big.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(700, 190), new Vector2(0, -240), new Vector2(0.5f, 1));
+                    big.transform.localScale = Vector3.zero;
+                    big.transform.DOScale(1f, 0.5f).SetEase(Ease.OutBack).SetDelay(1.1f).SetUpdate(true).SetLink(big.gameObject).OnStart(() => Sfx.I?.Boom(0.5f));
+                    if (r.Closer)
+                    {
+                        var cl = Text(card, Loc.Get("closer"), 34, Amber);
+                        cl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(700, 50), new Vector2(0, -440), new Vector2(0.5f, 1));
+                    }
+                }
+                else
+                {
+                    var sub = Text(card, Loc.Get(caught ? "caught_sub" : "timeout_sub"), 40, Muted);
+                    sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(660, 140), new Vector2(0, -240), new Vector2(0.5f, 1));
+                }
+                Stack(card, -530,
                     (Loc.Get("retry"), App.Retry, Style.Primary),
                     (Loc.Get("menu"), App.ShowMenu, Style.Secondary));
             }
@@ -409,16 +434,28 @@ namespace MazeRunner
         public static void FloatingToast(RectTransform canvas, string text, bool top = false)
         {
             var p = Panel(canvas, "Toast", new Color(0, 0, 0, 0.8f), false);
-            if (top) p.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(1100, 110), new Vector2(0, -40), new Vector2(0.5f, 1));
+            if (top) p.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(1100, 80), new Vector2(0, -8), new Vector2(0.5f, 1));
             else p.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(1100, 110), new Vector2(0, 80), new Vector2(0.5f, 0));
             var t = Text(p.transform, text, 36, Ink);
             t.rectTransform.Fill(16);
-            var cg = p.gameObject.AddComponent<CanvasGroup>();
-            DOTween.Sequence().SetUpdate(true).SetLink(p.gameObject)
-                .Append(cg.DOFade(1, 0.2f).From(0))
-                .AppendInterval(2.4f)
-                .Append(cg.DOFade(0, 0.4f))
-                .OnComplete(() => Object.Destroy(p.gameObject));
+            p.raycastTarget = t.raycastTarget = false;
+            p.gameObject.AddComponent<ToastLife>();
+        }
+    }
+
+    /// <summary>Fades a toast in and out on its own clock: changing screens kills all tweens and must not leave it hanging.</summary>
+    sealed class ToastLife : MonoBehaviour
+    {
+        CanvasGroup _group; float _age;
+
+        void Awake() { _group = gameObject.AddComponent<CanvasGroup>(); _group.alpha = 0f; _group.blocksRaycasts = false; }
+
+        void Update()
+        {
+            _age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            transform.SetAsLastSibling();
+            _group.alpha = Mathf.Min(_age / 0.2f, (3f - _age) / 0.4f);
+            if (_age >= 3f) Destroy(gameObject);
         }
     }
 }

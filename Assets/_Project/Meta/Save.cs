@@ -12,6 +12,7 @@ namespace MazeRunner
         public bool Sound = true;
         public bool Music = true;
         public bool Vibration = true;
+        public bool Cinema = true;
         public int LastChapter;
         public string DailyDate = "";
         public float DailyBest;
@@ -83,11 +84,16 @@ namespace MazeRunner
             return s;
         }
 
-        public static bool ChapterOpen(int chapter) => chapter == 0 || FullUnlocked;
+        /// <summary>The first levels of every paid chapter are free: nobody buys a world they have not seen.</summary>
+        public const int TrialLevels = 3;
+
+        /// <summary>The whole chapter is available (free chapter or full game bought).</summary>
+        public static bool ChapterOwned(int chapter) => chapter == 0 || FullUnlocked;
+        public static bool Paywalled(int chapter, int level) => !ChapterOwned(chapter) && level >= TrialLevels;
 
         public static bool LevelOpen(int chapter, int level)
         {
-            if (!ChapterOpen(chapter)) return false;
+            if (Paywalled(chapter, level)) return false;
             return level == 0 || StarsOf(chapter, level - 1) > 0;
         }
 

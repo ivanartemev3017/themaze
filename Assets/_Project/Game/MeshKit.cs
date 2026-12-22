@@ -10,26 +10,44 @@ namespace MazeRunner
         readonly List<Vector3> _v = new();
         readonly List<Vector3> _n = new();
         readonly List<Vector2> _uv = new();
+        readonly List<Vector3> _pivot = new();   // xz of the block this vertex belongs to, z = 1 for blocks (see Stone.shader)
         readonly List<int> _side = new();
         readonly List<int> _top = new();
 
         public float SideUV = 0.4f;  // texture repeats per metre on walls
         public float TopUV = 0.33f;
-        public bool WorldUV = true;
+        public Vector2 Pivot;
+        public bool Block;
 
         public bool Empty => _v.Count == 0;
 
-        /// <summary>Axis-aligned box from <paramref name="min"/> to <paramref name="max"/>; bottom face omitted.</summary>
-        public void Box(Vector3 min, Vector3 max)
+        /// <summary>Axis-aligned box; bottom face omitted. <paramref name="bevel"/> chamfers the top edges so they catch light.</summary>
+        public void Box(Vector3 min, Vector3 max, float bevel = 0f)
         {
-            var a = min; var b = max;
+            var a = min; var b = max; float y = b.y - bevel, i = bevel;
             // +X, -X, +Z, -Z
-            Quad(new(b.x, a.y, a.z), new(b.x, a.y, b.z), new(b.x, b.y, b.z), new(b.x, b.y, a.z), Vector3.right, false);
-            Quad(new(a.x, a.y, b.z), new(a.x, a.y, a.z), new(a.x, b.y, a.z), new(a.x, b.y, b.z), Vector3.left, false);
-            Quad(new(b.x, a.y, b.z), new(a.x, a.y, b.z), new(a.x, b.y, b.z), new(b.x, b.y, b.z), Vector3.forward, false);
-            Quad(new(a.x, a.y, a.z), new(b.x, a.y, a.z), new(b.x, b.y, a.z), new(a.x, b.y, a.z), Vector3.back, false);
-            // top
-            Quad(new(a.x, b.y, a.z), new(b.x, b.y, a.z), new(b.x, b.y, b.z), new(a.x, b.y, b.z), Vector3.up, true);
+            Quad(new(b.x, a.y, a.z), new(b.x, a.y, b.z), new(b.x, y, b.z), new(b.x, y, a.z), Vector3.right, false);
+            Quad(new(a.x, a.y, b.z), new(a.x, a.y, a.z), new(a.x, y, a.z), new(a.x, y, b.z), Vector3.left, false);
+            Quad(new(b.x, a.y, b.z), new(a.x, a.y, b.z), new(a.x, y, b.z), new(b.x, y, b.z), Vector3.forward, false);
+            Quad(new(a.x, a.y, a.z), new(b.x, a.y, a.z), new(b.x, y, a.z), new(a.x, y, a.z), Vector3.back, false);
+            if (bevel > 0f)
+            {
+                const float d = 0.7071f;
+                Quad(new(b.x, y, a.z), new(b.x, y, b.z), new(b.x - i, b.y, b.z - i), new(b.x - i, b.y, a.z + i), new Vector3(d, d, 0), false);
+                Quad(new(a.x, y, b.z), new(a.x, y, a.z), new(a.x + i, b.y, a.z + i), new(a.x + i, b.y, b.z - i), new Vector3(-d, d, 0), false);
+                Quad(new(b.x, y, b.z), new(a.x, y, b.z), new(a.x + i, b.y, b.z - i), new(b.x - i, b.y, b.z - i), new Vector3(0, d, d), false);
+                Quad(new(a.x, y, a.z), new(b.x, y, a.z), new(b.x - i, b.y, a.z + i), new(a.x + i, b.y, a.z + i), new Vector3(0, d, -d), false);
+            }
+            Quad(new(a.x + i, b.y, a.z + i), new(b.x - i, b.y, a.z + i), new(b.x - i, b.y, b.z - i), new(a.x + i, b.y, b.z - i), Vector3.up, true);
+        }
+
+        /// <summary>Floor split into a grid so the shock ring can bend it.</summary>
+        public void Floor(float x0, float z0, float x1, float z1, float y, float step)
+        {
+            int nx = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / step)), nz = Mathf.Max(1, Mathf.RoundToInt((z1 - z0) / step));
+            for (int i = 0; i < nx; i++)
+            for (int j = 0; j < nz; j++)
+                Floor(Mathf.Lerp(x0, x1, i / (float)nx), Mathf.Lerp(z0, z1, j / (float)nz), Mathf.Lerp(x0, x1, (i + 1f) / nx), Mathf.Lerp(z0, z1, (j + 1f) / nz), y);
         }
 
         /// <summary>Upward-facing rectangle at height y (floor pieces).</summary>
@@ -44,6 +62,8 @@ namespace MazeRunner
             _v.Add(p0); _v.Add(p1); _v.Add(p2); _v.Add(p3);
             _n.Add(n); _n.Add(n); _n.Add(n); _n.Add(n);
             _uv.Add(UV(p0, n, top)); _uv.Add(UV(p1, n, top)); _uv.Add(UV(p2, n, top)); _uv.Add(UV(p3, n, top));
+            var pv = new Vector3(Pivot.x, Pivot.y, Block ? 1f : 0f);
+            _pivot.Add(pv); _pivot.Add(pv); _pivot.Add(pv); _pivot.Add(pv);
             var list = top ? _top : _side;
             // Clockwise winding when viewed from the normal side (Unity front faces).
             list.Add(i); list.Add(i + 2); list.Add(i + 1);
@@ -54,6 +74,7 @@ namespace MazeRunner
         {
             if (top) return new Vector2(p.x, p.z) * TopUV;
             float u = Mathf.Abs(n.x) > 0.5f ? p.z : p.x;
+            if (n.y > 0.5f) return new Vector2(u, p.y + 0.1f) * SideUV;
             return new Vector2(u, p.y) * SideUV;
         }
 
@@ -64,6 +85,7 @@ namespace MazeRunner
             m.SetVertices(_v);
             m.SetNormals(_n);
             m.SetUVs(0, _uv);
+            m.SetUVs(1, _pivot);
             m.subMeshCount = 2;
             m.SetTriangles(_side, 0);
             m.SetTriangles(_top, 1);

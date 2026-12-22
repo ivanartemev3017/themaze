@@ -42,6 +42,8 @@ namespace MazeRunner
 
             Rig = CameraRig.Create(Color.black);
             Canvas = UIKit.CreateCanvas("UI", 0);
+            ScreenFx.Create(Canvas);
+            gameObject.AddComponent<QualityGuard>();
             Sfx.Create(transform);
             Store.Create(transform);
             Store.Unlocked += () => { Toast(Loc.Get("thanks")); Refresh(); };
@@ -73,7 +75,8 @@ namespace MazeRunner
         {
             if (World != null) Destroy(World.gameObject);
             DOTween.KillAll();
-            Time.timeScale = 1f;
+            Flow.Reset();
+            ScreenFx.I.Clear();
             World = World.Build(cfg, Rig, showcase);
         }
 
@@ -84,6 +87,7 @@ namespace MazeRunner
             if (_screen != null) Destroy(_screen.gameObject);
             _hud = null;
             _screen = UIKit.Node(Canvas, name).Fill();
+            _screen.SetAsFirstSibling(); // screen effects draw over the HUD, overlays over both
             _back = onBack;
             UIKit.FadeIn(_screen, 0.3f);
             return _screen;
@@ -110,13 +114,13 @@ namespace MazeRunner
             if (World != null && World.Level != null && World.Level.State is LevelController.Phase.Playing or LevelController.Phase.Intro)
             {
                 World.Level.Paused = false;
-                Time.timeScale = 1f;
+                Flow.Paused = false;
             }
         }
 
         public void ShowMenu()
         {
-            Time.timeScale = 1f;
+            Flow.Reset();
             int ch = Mathf.Clamp(Save.D.LastChapter, 0, LevelConfig.ChapterCount - 1);
             if (World == null || World.Level != null) BuildWorld(LevelConfig.For(ch, 14), showcase: true);
             Screens.Menu(NewScreen("Menu", () => Application.Quit()));
@@ -155,7 +159,7 @@ namespace MazeRunner
             int ch = _current.Chapter, lv = _current.Level + 1;
             if (lv >= LevelConfig.LevelsPerChapter) { ch++; lv = 0; }
             if (ch >= LevelConfig.ChapterCount) { ShowLevels(_current.Chapter); return; }
-            if (!Save.ChapterOpen(ch)) { ShowLevels(ch); ShowUnlock(); return; }
+            if (Save.Paywalled(ch, lv)) { ShowLevels(ch); ShowUnlock(); return; }
             Play(LevelConfig.For(ch, lv));
         }
 
@@ -176,7 +180,7 @@ namespace MazeRunner
         {
             if (World?.Level == null || World.Level.State is LevelController.Phase.Won or LevelController.Phase.Lost) return;
             World.Level.Paused = true;
-            Time.timeScale = 0f;
+            Flow.Paused = true;
             Screens.Pause(NewOverlay("Pause"));
         }
 
@@ -197,8 +201,12 @@ namespace MazeRunner
                 r.EscapeMazes = r.Cfg.Level;
                 r.NewBest = Save.RecordEscape(r.EscapeMazes);
             }
-            Screens.Result(NewOverlay("Result"), r);
+            if (!r.Won) World.Level.ShowAftermath(r);
+            Screens.Result(NewOverlay("Result", dim: r.Won), r);
             AnnounceNewSkins();
+            // A taste of the next world for those who like this one.
+            if (r.Won && r.Cfg.Chapter == 0 && r.Cfg.Level is 4 or 11 or 19 && !Save.FullUnlocked && Save.StarsOf(1, 0) == 0)
+                Screens.FloatingToast(Canvas, Loc.F("trial_hint", Save.TrialLevels), top: true);
         }
 
         void AnnounceNewSkins()

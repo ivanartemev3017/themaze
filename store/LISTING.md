@@ -25,6 +25,9 @@
 ⭐ ТРИ ЗВЕЗДЫ НА КАЖДОМ УРОВНЕ
 Выберись, уложись во время и собери все светящиеся осколки. Звёзды показывают, где можно пройти лучше.
 
+🎬 КАК В КИНО
+Стены вырываются из-под пола в замедленной съёмке, тень паука появляется раньше него самого, а последние метры до ворот ты бежишь с камерой за спиной.
+
 🗝 КЛЮЧИ, ВОРОТА И БОНУСЫ
 Запертые ворота требуют ключа. Песочные часы добавляют время, кристалл замораживает пауков.
 
@@ -33,9 +36,9 @@
 
 🌍 ТРИ МИРА
 • Каменный лабиринт — 30 уровней бесплатно
-• Канализация — 30 уровней
-• Пески — 30 уровней
-Канализация и Пески открываются одной покупкой — навсегда.
+• Канализация — 30 уровней, первые 3 бесплатно
+• Пески — 30 уровней, первые 3 бесплатно
+Остальные уровни открываются одной покупкой — навсегда.
 
 • Управление одним пальцем
 • Короткие уровни — от 30 секунд
@@ -64,6 +67,9 @@ Spiders see along corridors. Once they spot you, they follow. Break line of sigh
 ⭐ THREE STARS ON EVERY LEVEL
 Escape, beat the par time and collect every glowing shard.
 
+🎬 LIKE A MOVIE
+Walls burst through the floor in slow motion, the spider's shadow arrives before the spider does, and you run the last metres to the gate with the camera right behind you.
+
 🗝 KEYS, GATES AND POWER-UPS
 Locked gates need a key. Hourglasses add time, crystals freeze spiders.
 
@@ -72,9 +78,9 @@ A new maze every day, the same for everyone. Keep your streak alive.
 
 🌍 THREE WORLDS
 • Stone Maze — 30 free levels
-• The Sewers — 30 levels
-• The Sands — 30 levels
-The Sewers and the Sands unlock with a single one-time purchase.
+• The Sewers — 30 levels, first 3 free
+• The Sands — 30 levels, first 3 free
+The rest unlocks with a single one-time purchase.
 
 • One-finger controls
 • Short levels — from 30 seconds

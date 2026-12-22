@@ -19,6 +19,8 @@ namespace MazeRunner
         float _toastBusy;
         int _lastShards = -1;
         bool _lastKey;
+        Image _dashFill, _dashIcon; RectTransform _dash;
+        CanvasGroup _cg;
 
         public static Hud Create(RectTransform root, LevelController lv)
         {
@@ -84,12 +86,40 @@ namespace MazeRunner
             _arrow.sizeDelta = new Vector2(72, 72);
             _arrow.anchorMin = _arrow.anchorMax = Vector2.zero;
 
+            BuildDash();
             _toastRoot = Node(_root, "Toasts").Place(new Vector2(0.5f, 1), new Vector2(1200, 120), new Vector2(0, -240));
+        }
+
+        void BuildDash()
+        {
+            var b = IconButton(_root, Bolt, () => _lv.Player.TryDash(), 190);
+            _dash = b.GetComponent<RectTransform>();
+            _dash.Place(new Vector2(1, 0), new Vector2(190, 190), new Vector2(-70, 60));
+            _dashIcon = _dash.GetChild(0).GetComponent<Image>();
+            _dashFill = Image(_dash, "Charge", RingSprite, Amber);
+            _dashFill.rectTransform.Fill();
+            _dashFill.type = UnityEngine.UI.Image.Type.Filled;
+            _dashFill.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+            _dashFill.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+        }
+
+        void UpdateDash()
+        {
+            float k = _lv.Player.DashReady;
+            bool ready = k >= 1f;
+            _dashFill.fillAmount = k;
+            _dashFill.color = ready ? Amber : new Color(1f, 1f, 1f, 0.35f);
+            _dashIcon.color = ready ? Color.Lerp(Ink, Amber, 0.5f + 0.5f * Mathf.Sin(Time.time * (3f + 7f * _lv.Fear))) : new Color(1f, 1f, 1f, 0.3f);
         }
 
         void Update()
         {
             if (_lv == null) return;
+            // Nothing between the player and the picture while the camera tells the story.
+            if (_cg == null) _cg = GetComponent<CanvasGroup>();
+            float show = (ScreenFx.I != null && ScreenFx.I.Bars > 0.5f) || _lv.State == LevelController.Phase.Lost ? 0f : 1f;
+            if (_cg != null && Time.timeSinceLevelLoad > 0f) _cg.alpha = Mathf.MoveTowards(_cg.alpha, show, Flow.RealDelta * 5f);
+            UpdateDash();
 
             // Timer.
             float t = _lv.TimeLeft;

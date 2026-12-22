@@ -9,6 +9,7 @@ namespace MazeRunner
     {
         public PickupKind Kind { get; private set; }
         public Vector2Int Cell { get; private set; }
+        public Color Glow { get; private set; }
         Transform _visual;
         float _phase;
 
@@ -32,7 +33,7 @@ namespace MazeRunner
                     glow = new Color(0.3f, 0.85f, 1f, 0.9f);
                     break;
                 case PickupKind.Key:
-                    visual = Gem(go.transform, bank.KeyMat, 0.5f, 1.2f);
+                    visual = KeyModel(go.transform, bank.KeyMat);
                     glow = new Color(1f, 0.75f, 0.2f, 1.3f);
                     var l = new GameObject("KeyLight").AddComponent<Light>();
                     l.transform.SetParent(go.transform, false);
@@ -49,6 +50,8 @@ namespace MazeRunner
                     break;
             }
             p._visual = visual.transform;
+            p.Glow = new Color(glow.r, glow.g, glow.b, 1f);
+            MazeLight.I?.AddAccent(go.transform, Vector3.up * 1.1f, p.Glow, kind == PickupKind.Key ? 7.5f : 5f, kind == PickupKind.Key ? 1.5f : 0.75f);
 
             var halo = new GameObject("Halo");
             halo.transform.SetParent(go.transform, false);
@@ -74,6 +77,37 @@ namespace MazeRunner
             return go;
         }
 
+        static void SetAll(Renderer r, Material m)
+        {
+            var a = new Material[r.sharedMaterials.Length];
+            for (int i = 0; i < a.Length; i++) a[i] = m;
+            r.sharedMaterials = a;
+        }
+
+        static Mesh _keyMesh;
+
+        /// <summary>A big old gate key: ring, shaft, two teeth.</summary>
+        static GameObject KeyModel(Transform parent, Material mat)
+        {
+            if (_keyMesh == null)
+            {
+                var kit = new MeshKit();
+                const int n = 14;
+                for (int i = 0; i < n; i++)
+                {
+                    float a0 = i * Mathf.PI * 2f / n, a1 = (i + 1) * Mathf.PI * 2f / n;
+                    var c = new Vector3(Mathf.Cos((a0 + a1) * 0.5f), Mathf.Sin((a0 + a1) * 0.5f), 0f) * 0.27f + Vector3.up * 0.42f;
+                    kit.Box(c - new Vector3(0.075f, 0.075f, 0.06f), c + new Vector3(0.075f, 0.075f, 0.06f), 0.02f);
+                }
+                kit.Box(new Vector3(-0.055f, -0.72f, -0.055f), new Vector3(0.055f, 0.18f, 0.055f), 0.02f);
+                kit.Box(new Vector3(0.05f, -0.70f, -0.05f), new Vector3(0.30f, -0.57f, 0.05f), 0.02f);
+                kit.Box(new Vector3(0.05f, -0.46f, -0.05f), new Vector3(0.23f, -0.34f, 0.05f), 0.02f);
+                kit.Box(new Vector3(-0.10f, 0.06f, -0.08f), new Vector3(0.10f, 0.14f, 0.08f), 0.02f);
+                _keyMesh = kit.Build("Key");
+            }
+            return MeshKit.Spawn("KeyModel", parent, _keyMesh, mat, mat);
+        }
+
         static GameObject Model(Transform parent, GameObject prefab, Material mat, float height)
         {
             if (prefab == null) return Gem(parent, mat, 0.4f, height);
@@ -84,7 +118,7 @@ namespace MazeRunner
             var renderers = m.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0) return holder;
             var b = renderers[0].bounds;
-            foreach (var r in renderers) { b.Encapsulate(r.bounds); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+            foreach (var r in renderers) { b.Encapsulate(r.bounds); SetAll(r, r.name == "Vert" && AssetBank.I.HourglassGlass != null ? AssetBank.I.HourglassGlass : mat); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             float s = height / Mathf.Max(0.01f, b.size.y);
             m.transform.localScale *= s;
             // Re-centre the scaled model on the holder so it spins around its middle.

@@ -72,16 +72,104 @@ namespace MazeRunner.Dev
                     case "pause": App.I.ShowPause(); yield return Frames(2); break;
                     case "unlockui": App.I.ShowUnlock(); yield return Frames(2); break;
                     case "settings": App.I.ShowSettings(); yield return Frames(2); break;
-                    case "timescale": Time.timeScale = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
+                    case "timescale": Flow.Dev = F(a[1]); break;
                     case "escape": App.I.StartEscape(); yield return Frames(2); Attach(); break;
                     case "botescape": yield return BotEscape(int.Parse(a[1])); break;
                     case "skins": App.I.ShowSkins(); yield return Frames(3); break;
                     case "escbest": Save.D.EscapeBest = int.Parse(a[1]); break;
                     case "skin": Save.D.Skin = int.Parse(a[1]); break;
+                    case "force": Cinema.Force = true; break;
+                    case "nocine": Save.D.Cinema = false; break;
+                    case "hunt": Hunt(a.Length > 1 ? int.Parse(a[1]) : 3); break;
+                    case "shiftin": App.I.World.Level.DevShiftIn(F(a[1])); break;
+                    case "timeleft": App.I.World.Level.DevTimeLeft(F(a[1])); break;
+                    case "tokey": App.I.World.Level.Player.Teleport(App.I.World.Level.Key.transform.position); break;
+                    case "togate": App.I.World.Level.Player.Teleport(App.I.World.Level.Gate.Threshold - App.I.World.Level.Gate.Outward * 3.2f); App.I.World.Level.Player.Drive = new Vector2(App.I.World.Level.Gate.Outward.x, App.I.World.Level.Gate.Outward.z); break;
+                    case "slip": yield return Slip(); break;
+                    case "fresh": Save.D.SeenIntro = false; Save.D.Cinema = true; break;
+                    case "lock": Save.FullUnlocked = false; break;
+                    case "next": App.I.PlayNext(); break;
+                    case "sprint": Sprint(int.Parse(a[1])); break;
+                    case "lightning": MazeLight.I.Lightning(); break;
+                    case "film": yield return Film(a[1], int.Parse(a[2]), int.Parse(a[3])); break;
+                    case "botfilm": _botRun = StartCoroutine(Bot(400f)); break;
+                    case "game": Time.captureDeltaTime = 1f / 30f; yield return GameTime(F(a[1])); Time.captureDeltaTime = 0f; break;
+                    case "perf": yield return Perf(); break;
                     case "quit": Quit(); yield break;
                 }
             }
             Quit();
+        }
+
+        Coroutine _botRun;
+        static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Advances the game by a fixed number of seconds at 30 fps, independent of how fast this machine renders.</summary>
+        static IEnumerator GameTime(float seconds) { for (int i = 0; i < seconds * 30f; i++) yield return null; }
+
+        /// <summary>count pictures, one every step frames of a steady 30 fps.</summary>
+        IEnumerator Film(string name, int count, int step)
+        {
+            Time.captureDeltaTime = 1f / 30f;
+            for (int i = 0; i < count; i++)
+            {
+                for (int s = 0; s < step; s++) yield return null;
+                Shot($"{name}_{i:00}");
+            }
+            Time.captureDeltaTime = 0f;
+        }
+
+        /// <summary>Puts the runner in plain sight of the first spider, n cells down a straight corridor.</summary>
+        static void Hunt(int n)
+        {
+            var lv = App.I.World.Level; var m = lv.Maze;
+            for (int want = n; want >= 1; want--)
+            foreach (var e in lv.Enemies)
+                foreach (var d in DirExt.All)
+                {
+                    var c = e.Cell; int k = 0;
+                    while (k < want && m.CanMove(c, d)) { c += d.Delta(); k++; }
+                    if (k < want) continue;
+                    lv.Player.Teleport(MazeView.CellCenter(c));
+                    Debug.Log($"[MR] hunt: {k} cells {d}");
+                    return;
+                }
+        }
+
+        /// <summary>Puts the runner n cells from the open gate.</summary>
+        static void Sprint(int n)
+        {
+            var lv = App.I.World.Level; var m = lv.Maze;
+            if (!lv.Gate.Open) lv.Gate.SetOpen(true, instant: true);
+            var dist = MazePath.Distances(m, m.Exit);
+            for (int x = 0; x < m.W; x++) for (int y = 0; y < m.H; y++)
+                if (dist[x, y] == n) { lv.Player.Teleport(MazeView.CellCenter(new Vector2Int(x, y))); return; }
+        }
+
+        IEnumerator Slip()
+        {
+            Time.captureDeltaTime = 1f / 30f;
+            var lv = App.I.World.Level;
+            lv.DevShiftIn(2.05f);
+            while (lv.DevPending == null) yield return null;
+            foreach (var s in lv.DevPending)
+            {
+                var c = MazeView.EdgeCenter(s.Close);
+                var dir = s.Close.Vertical ? Vector3.right : Vector3.forward;
+                while (lv.ShiftIn > 0.62f) yield return null;
+                lv.Player.Teleport(c - dir * 1.2f);
+                lv.Player.Drive = new Vector2(dir.x, dir.z);
+                break;
+            }
+            for (int i = 0; i < 16; i++) yield return null;
+            Time.captureDeltaTime = 0f;
+        }
+
+        static IEnumerator Perf()
+        {
+            float t0 = Time.realtimeSinceStartup; int f0 = Time.frameCount;
+            yield return new WaitForSecondsRealtime(4f);
+            Debug.Log($"[MR] perf {(Time.realtimeSinceStartup - t0) / (Time.frameCount - f0) * 1000f:F1} ms/frame tris {UnityEditor.UnityStats.triangles} setpass {UnityEditor.UnityStats.setPassCalls}");
         }
 
         static IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
@@ -98,7 +186,7 @@ namespace MazeRunner.Dev
             var canvas = App.I.Canvas.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = cam;
-            canvas.planeDistance = 1.2f;
+            canvas.planeDistance = Mathf.Max(0.35f, cam.nearClipPlane * 1.2f);
         }
 
         void Shot(string name)
@@ -141,7 +229,6 @@ namespace MazeRunner.Dev
 
         IEnumerator BotAll(int ch, int from, int to)
         {
-            Time.timeScale = 1f;
             int won = 0, total = 0;
             for (int i = from; i <= to; i++)
             {
@@ -200,7 +287,8 @@ namespace MazeRunner.Dev
         static void Quit()
         {
             Debug.Log("[MR] ShotDirector finished");
-            UnityEditor.EditorApplication.Exit(0);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mrserver") >= 0) UnityEditor.EditorApplication.isPlaying = false;
+            else UnityEditor.EditorApplication.Exit(0);
         }
     }
 }

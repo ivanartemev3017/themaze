@@ -22,15 +22,16 @@ namespace MazeRunner
             viewGo.transform.SetParent(go.transform, false);
             w.View = viewGo.AddComponent<MazeView>();
             w.View.Build(w.Maze, w.Theme);
+            MazeLight.Create(go.transform, w.Maze, w.View, w.Theme);
+            Fx.Create(go.transform, w.Theme);
 
             ApplyLighting(go.transform, w.Theme);
             rig.Cam.backgroundColor = w.Theme.Background;
 
             if (showcase)
             {
-                go.AddComponent<Showcase>().Init(w.Maze, w.View, rig, cfg.Seed);
-                rig.Showcase(w.View.Center, Mathf.Max(w.Maze.W, w.Maze.H) * MazeView.Cell);
                 ExitGate.Spawn(go.transform, w.Maze, w.Theme, false);
+                go.AddComponent<Showcase>().Init(w.Maze, w.View, w.Theme, rig, cfg.Seed);
             }
             else
             {
@@ -52,7 +53,7 @@ namespace MazeRunner
             var moon = new GameObject("Moon").AddComponent<Light>();
             moon.transform.SetParent(parent, false);
             moon.type = LightType.Directional;
-            moon.transform.rotation = Quaternion.Euler(62f, -35f, 0f);
+            moon.transform.rotation = Quaternion.LookRotation(-theme.MoonDir);
             moon.color = theme.Moon;
             moon.intensity = theme.MoonIntensity;
             moon.shadows = LightShadows.None;
@@ -69,31 +70,69 @@ namespace MazeRunner
         }
     }
 
-    /// <summary>Menu background: the maze keeps rearranging itself while the camera drifts.</summary>
+    /// <summary>
+    /// Menu background: somebody is running through the maze with a torch, the walls keep closing around them,
+    /// and the camera is right behind.
+    /// </summary>
     public sealed class Showcase : MonoBehaviour
     {
         MazeData _m; MazeView _v; CameraRig _rig; System.Random _rng;
-        float _t = 2.5f;
+        PlayerController _runner;
+        System.Collections.Generic.List<Vector2Int> _path; int _i;
+        float _t = 3.5f;
         System.Collections.Generic.List<ShiftPlanner.Swap> _plan;
 
-        public void Init(MazeData m, MazeView v, CameraRig rig, int seed) { _m = m; _v = v; _rig = rig; _rng = new System.Random(seed); }
+        public void Init(MazeData m, MazeView v, ThemeAssets theme, CameraRig rig, int seed)
+        {
+            _m = m; _v = v; _rig = rig; _rng = new System.Random(seed);
+            _runner = PlayerController.Spawn(transform, MazeView.CellCenter(new Vector2Int(m.W / 2, m.H / 2)), theme, 12f);
+            Fx.I.Follow(_runner.transform);
+            Next();
+            if (_path != null && _path.Count > 1) _runner.transform.rotation = Quaternion.LookRotation(MazeView.CellCenter(_path[1]) - MazeView.CellCenter(_path[0]));
+            rig.Chase(_runner);
+            m.WallChanged += OnWall;
+        }
+
+        void OnDestroy() { if (_m != null) _m.WallChanged -= OnWall; }
+        void OnWall(Edge e, bool on) { if (_path != null) _path = MazePath.Find(_m, _runner.Cell, _path[^1]); _i = 1; }
+
+        void Next()
+        {
+            for (int k = 0; k < 12; k++)
+            {
+                var goal = new Vector2Int(_rng.Next(_m.W), _rng.Next(_m.H));
+                _path = MazePath.Find(_m, _runner.Cell, goal); _i = 1;
+                if (_path != null && _path.Count > 6) return;
+            }
+        }
 
         void Update()
         {
+            Steer();
             _t -= Time.deltaTime;
-            if (_plan == null && _t < 1.4f)
+            if (_plan == null && _t < 1.6f)
             {
-                _plan = ShiftPlanner.Plan(_m, _rng, 3, null);
-                _v.ShowWarning(_plan, 1.4f);
+                _plan = ShiftPlanner.Plan(_m, _rng, 5, new[] { _runner.Cell });
+                _v.ShowWarning(_plan, 1.6f);
             }
             if (_t <= 0f)
             {
                 _v.ClearWarnings();
                 foreach (var s in _plan) { _m.SetWall(s.Open, false); _m.SetWall(s.Close, true); }
+                if (_plan.Count > 0) MazeLight.I.Shock(MazeView.EdgeCenter(_plan[0].Close), 0.22f);
                 _plan = null;
-                _rig.Shake(0.12f, 0.3f);
-                _t = 3.2f;
+                _rig.Shake(0.22f);
+                _t = 5.5f;
             }
+        }
+
+        void Steer()
+        {
+            if (_path == null || _i >= _path.Count) { Next(); return; }
+            var to = MazeView.CellCenter(_path[_i]) - _runner.transform.position; to.y = 0f;
+            if (to.magnitude < 0.8f) { _i++; return; }
+            var d = to.normalized * 0.72f;
+            _runner.Drive = new Vector2(d.x, d.z);
         }
     }
 }

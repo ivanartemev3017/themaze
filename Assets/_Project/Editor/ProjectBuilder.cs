@@ -41,59 +41,89 @@ namespace MazeRunner.EditorTools
             }
 
             var lit = Shader.Find("Universal Render Pipeline/Lit");
+            _stone = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Stone.shader");
+            var creature = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Creature.shader");
+            bank.Leaf = Mat("Leaf", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Leaf.shader"), m => { });
+            bank.WallShadow = Mat("WallShadow", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/WallShadow.shader"), m => { });
+            bank.Puff = Mat("Puff", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Puff.shader"), m => { });
             bank.Themes = new[]
             {
                 new ThemeAssets
                 {
                     Id = "stone",
-                    WallSide = LitMat("Stone_WallSide", lit, "Bricks076C", new Color(0.78f, 0.80f, 0.74f), 0.15f),
-                    WallTop  = LitMat("Stone_WallTop", lit, "Moss002", new Color(0.62f, 0.78f, 0.52f), 0.05f),
-                    Floor    = LitMat("Stone_Floor", lit, "PavingStones138", new Color(0.82f, 0.80f, 0.74f), 0.2f),
-                    Ground   = LitMat("Stone_Ground", lit, "Moss002", new Color(0.22f, 0.28f, 0.2f), 0.05f),
-                    Ambient = new Color(0.16f, 0.18f, 0.22f),
-                    Moon = new Color(0.55f, 0.65f, 0.95f), MoonIntensity = 0.6f,
-                    Torch = new Color(1f, 0.64f, 0.32f),
-                    Exit = new Color(0.4f, 1f, 0.75f),
-                    EnemyTint = new Color(0.06f, 0.05f, 0.05f),
-                    Background = new Color(0.02f, 0.025f, 0.03f),
+                    WallSide = StoneMat("Stone_WallSide", "Bricks076C", new Color(0.86f, 0.87f, 0.84f), 0.30f, 0.15f, 0f, 1.2f, 0.7f),
+                    WallTop  = StoneMat("Stone_WallTop", "Moss002", new Color(0.60f, 0.74f, 0.50f), 0.12f, 0.08f, 0f, 1f, 0.9f),
+                    Floor    = StoneMat("Stone_Floor", "PavingStones138", new Color(0.84f, 0.83f, 0.80f), 0.36f, 0.24f, 0.75f, 1.2f, 0.8f),
+                    Ground   = StoneMat("Stone_Ground", "Moss002", new Color(0.20f, 0.25f, 0.18f), 0.1f, 0.05f, 0f, 1f, 1f),
+                    Ambient = new Color(0.20f, 0.22f, 0.28f),
+                    AmbientSky = new Color(0.38f, 0.43f, 0.54f), AmbientGround = new Color(0.22f, 0.23f, 0.25f),
+                    Moon = new Color(0.60f, 0.69f, 0.92f), MoonIntensity = 0.52f, MoonDir = new Vector3(0.62f, 0.80f, 0.36f),
+                    Torch = new Color(1f, 0.70f, 0.40f),
+                    Exit = new Color(0.35f, 1f, 0.72f),
+                    Mist = new Color(0.72f, 0.77f, 0.84f), MistAmount = 0.42f, Fog = new Color(0.10f, 0.13f, 0.19f),
+                    Dust = new Color(0.62f, 0.60f, 0.55f), Mote = new Color(0.75f, 0.85f, 1f), Rubble = new Color(0.27f, 0.28f, 0.26f),
+                    Wind = new Vector3(0.25f, -0.05f, 0.1f), Storm = true,
+                    EnemyTint = new Color(0.75f, 0.70f, 0.70f), EnemyTex = SpiderTex("BlackWidow Color"), EnemyRim = new Color(0.16f, 0.22f, 0.36f),
+                    Background = new Color(0.10f, 0.13f, 0.19f),
                 },
                 new ThemeAssets
                 {
                     Id = "sewer",
-                    WallSide = LitMat("Sewer_WallSide", lit, "Bricks097", new Color(0.62f, 0.6f, 0.56f), 0.35f),
-                    WallTop  = LitMat("Sewer_WallTop", lit, "Concrete042A", new Color(0.78f, 0.8f, 0.78f), 0.25f, 0.6f),
-                    Floor    = LitMat("Sewer_Floor", lit, "Concrete031", new Color(0.42f, 0.5f, 0.56f), 0.8f),
-                    Ground   = LitMat("Sewer_Ground", lit, "Concrete042A", new Color(0.12f, 0.15f, 0.16f), 0.4f),
-                    Ambient = new Color(0.14f, 0.17f, 0.19f),
-                    Moon = new Color(0.55f, 0.8f, 0.75f), MoonIntensity = 0.5f,
-                    Torch = new Color(1f, 0.72f, 0.4f),
-                    Exit = new Color(0.55f, 0.85f, 1f),
-                    EnemyTint = new Color(0.08f, 0.1f, 0.06f),
-                    Background = new Color(0.015f, 0.025f, 0.03f),
+                    WallSide = StoneMat("Sewer_WallSide", "Bricks097", new Color(0.66f, 0.64f, 0.60f), 0.5f, 0.5f, 0f, 1.1f, 0.9f),
+                    WallTop  = StoneMat("Sewer_WallTop", "Concrete042A", new Color(0.62f, 0.66f, 0.64f), 0.35f, 0.2f, 0f, 0.6f, 0.9f),
+                    Floor    = StoneMat("Sewer_Floor", "Concrete031", new Color(0.46f, 0.54f, 0.58f), 0.55f, 0.6f, 1f, 1f, 0.8f),
+                    Ground   = StoneMat("Sewer_Ground", "Concrete042A", new Color(0.12f, 0.15f, 0.16f), 0.3f, 0.2f, 0f, 1f, 1f),
+                    Ambient = new Color(0.17f, 0.21f, 0.22f),
+                    AmbientSky = new Color(0.32f, 0.42f, 0.42f), AmbientGround = new Color(0.18f, 0.24f, 0.23f),
+                    Moon = new Color(0.50f, 0.82f, 0.74f), MoonIntensity = 0.42f, MoonDir = new Vector3(-0.45f, 0.85f, 0.42f),
+                    Torch = new Color(1f, 0.68f, 0.34f),
+                    Exit = new Color(0.45f, 0.82f, 1f),
+                    Mist = new Color(0.52f, 0.72f, 0.60f), MistAmount = 0.85f, Fog = new Color(0.06f, 0.11f, 0.10f),
+                    Dust = new Color(0.50f, 0.54f, 0.50f), Mote = new Color(0.7f, 1f, 0.9f), Rubble = new Color(0.22f, 0.20f, 0.18f),
+                    Wind = new Vector3(0f, -2.6f, 0f),
+                    EnemyTint = new Color(0.42f, 0.50f, 0.36f), EnemyTex = SpiderTex("SandSpiser Color"), EnemyRim = new Color(0.10f, 0.26f, 0.22f),
+                    Background = new Color(0.06f, 0.11f, 0.10f),
                 },
                 new ThemeAssets
                 {
                     Id = "sands",
-                    WallSide = LitMat("Sands_WallSide", lit, "Bricks084", new Color(0.95f, 0.82f, 0.62f), 0.1f),
-                    WallTop  = LitMat("Sands_WallTop", lit, "Ground080", new Color(1f, 0.88f, 0.66f), 0.05f, 0.35f),
-                    Floor    = LitMat("Sands_Floor", lit, "Tiles139", new Color(0.82f, 0.68f, 0.48f), 0.15f),
-                    Ground   = LitMat("Sands_Ground", lit, "Ground080", new Color(0.4f, 0.3f, 0.2f), 0.05f, 0.35f),
-                    Ambient = new Color(0.2f, 0.16f, 0.12f),
-                    Moon = new Color(1f, 0.82f, 0.62f), MoonIntensity = 0.55f,
-                    Torch = new Color(1f, 0.62f, 0.3f),
-                    Exit = new Color(0.45f, 1f, 0.9f),
-                    EnemyTint = new Color(0.32f, 0.2f, 0.1f),
-                    Background = new Color(0.04f, 0.03f, 0.025f),
+                    WallSide = StoneMat("Sands_WallSide", "Bricks084", new Color(0.95f, 0.82f, 0.64f), 0.2f, 0.12f, 0f, 1.2f, 0.6f),
+                    WallTop  = StoneMat("Sands_WallTop", "Ground080", new Color(0.92f, 0.80f, 0.60f), 0.1f, 0.05f, 0f, 0.35f, 0.7f),
+                    Floor    = StoneMat("Sands_Floor", "Tiles139", new Color(0.86f, 0.72f, 0.52f), 0.28f, 0.2f, 0f, 1.1f, 0.8f),
+                    Ground   = StoneMat("Sands_Ground", "Ground080", new Color(0.42f, 0.32f, 0.22f), 0.1f, 0.05f, 0f, 0.35f, 0.8f),
+                    Ambient = new Color(0.25f, 0.20f, 0.16f),
+                    AmbientSky = new Color(0.38f, 0.38f, 0.50f), AmbientGround = new Color(0.29f, 0.22f, 0.18f),
+                    Moon = new Color(1f, 0.78f, 0.56f), MoonIntensity = 0.5f, MoonDir = new Vector3(0.75f, 0.70f, -0.28f),
+                    Torch = new Color(1f, 0.58f, 0.24f),
+                    Exit = new Color(0.40f, 1f, 0.88f),
+                    Mist = new Color(0.86f, 0.66f, 0.44f), MistAmount = 0.6f, Fog = new Color(0.17f, 0.12f, 0.09f),
+                    Dust = new Color(0.78f, 0.62f, 0.42f), Mote = new Color(1f, 0.8f, 0.55f), Rubble = new Color(0.42f, 0.32f, 0.21f),
+                    Wind = new Vector3(4.2f, -0.1f, 1.1f),
+                    EnemyTint = new Color(0.85f, 0.70f, 0.52f), EnemyTex = SpiderTex("SandSpiser Color"), EnemyRim = new Color(0.26f, 0.17f, 0.10f),
+                    Background = new Color(0.17f, 0.12f, 0.09f),
                 },
             };
 
-            bank.ShardMat = EmissiveMat("Shard", lit, new Color(0.35f, 0.85f, 1f), 2.2f);
-            bank.KeyMat = EmissiveMat("Key", lit, new Color(1f, 0.75f, 0.25f), 2.0f, metallic: 0.8f);
-            bank.HourglassMat = EmissiveMat("Hourglass", lit, new Color(1f, 0.82f, 0.45f), 1.2f, metallic: 0.5f);
-            bank.CrystalMat = EmissiveMat("Crystal", lit, new Color(0.45f, 0.6f, 1f), 1.8f);
+            bank.ShardMat = GemMat("Shard", new Color(0.10f, 0.62f, 1f), 0.75f, 0f);
+            bank.KeyMat = GemMat("Key", new Color(1f, 0.55f, 0.08f), 0.75f, 1f);
+            bank.HourglassMat = GemMat("Hourglass", new Color(1f, 0.52f, 0.12f), 0.42f, 1f);
+            bank.HourglassGlass = GemMat("HourglassGlass", new Color(1f, 0.80f, 0.42f), 0.95f, 0f);
+            bank.CrystalMat = GemMat("Crystal", new Color(0.32f, 0.42f, 1f), 0.75f, 0f);
+            bank.PlayerMat = Mat("Runner", creature, m =>
+            {
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "Arissa_Color.jpg"));
+                m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "Arissa_Normal.jpg"));
+                m.SetColor("_BaseColor", new Color(1.55f, 1.5f, 1.45f)); m.SetFloat("_Gloss", 0.38f); m.SetFloat("_Spec", 0.22f);
+                m.SetColor("_Rim", new Color(0.20f, 0.26f, 0.38f)); m.SetFloat("_Lift", 0.09f);
+            });
             bank.GateMat = Mat("Gate", lit, m => { m.SetColor("_BaseColor", new Color(0.18f, 0.17f, 0.16f)); m.SetFloat("_Metallic", 0.85f); m.SetFloat("_Smoothness", 0.45f); });
 
-            bank.EnemyMat = Mat("Enemy", lit, m => { m.SetColor("_BaseColor", Color.white); m.SetFloat("_Smoothness", 0.55f); m.SetFloat("_Metallic", 0.1f); });
+            bank.EnemyMat = Mat("Enemy", creature, m =>
+            {
+                m.SetTexture("_BaseMap", SpiderTex("SandSpiser Color"));
+                m.SetTexture("_BumpMap", SpiderTex("Spider Norms"));
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_Gloss", 0.62f);
+            });
 
             var glowShader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Glow.shader");
             bank.Glow = Mat("Glow", glowShader, m => m.SetColor("_Color", Color.white));
@@ -107,7 +137,8 @@ namespace MazeRunner.EditorTools
             bank.Ambience = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Art/External/Audio/dungeon_ambience.wav");
             bank.Shift = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Art/External/Audio/stone_sliding.wav");
             bank.Growl = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Art/External/Audio/creature_growl.wav");
-            bank.Tick = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Art/External/Audio/metronome.wav");
+            bank.Sounds = System.Array.ConvertAll(AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Art/Audio" }), g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)));
+            bank.SpiderAttack = LegacyClip("Assets/Spiders/Animations/Attack1.anim", "Assets/_Project/Art/External/Spiders/SpiderAttack.anim");
 
             bank.Font = FontAsset("PTSans-Bold");
             bank.TitleFont = FontAsset("RussoOne-Regular");
@@ -121,6 +152,34 @@ namespace MazeRunner.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log("[MR] ProjectBuilder.BuildAll done");
         }
+
+        static Shader _stone;
+
+        static Texture2D SpiderTex(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Spiders/Textures/{name}.png");
+
+        /// <summary>The spider plays clips through the legacy Animation component; the asset ships Mecanim ones.</summary>
+        static AnimationClip LegacyClip(string source, string target)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<AnimationClip>(source);
+            if (src == null) return null;
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(target);
+            if (clip == null)
+            {
+                clip = Object.Instantiate(src);
+                clip.legacy = true; clip.wrapMode = WrapMode.Loop;
+                AssetDatabase.CreateAsset(clip, target);
+            }
+            return clip;
+        }
+
+        static Material StoneMat(string name, string tex, Color tint, float gloss, float spec, float wet, float bump, float grime) => Mat(name, _stone, m =>
+        {
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Color.jpg"));
+            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Normal.jpg"));
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Gloss", gloss); m.SetFloat("_Spec", spec); m.SetFloat("_Wet", wet); m.SetFloat("_BumpScale", bump); m.SetFloat("_Grime", grime);
+            m.shaderKeywords = System.Array.Empty<string>();
+        });
 
         // ── textures & materials ────────────────────────────────────────────────
         static void ConfigureTextures()
@@ -141,12 +200,12 @@ namespace MazeRunner.EditorTools
         /// <summary>Keeps the APK small: compressed audio, tiny textures for the spider (its materials are replaced at runtime).</summary>
         static void ConfigureSizeBudget()
         {
-            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Art/External/Audio" }))
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Art/External/Audio", Root + "/Art/Audio" }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var imp = (AudioImporter)AssetImporter.GetAtPath(path);
                 var set = imp.defaultSampleSettings;
-                bool loop = path.Contains("ambience");
+                bool loop = path.Contains("ambience") || path.EndsWith("/wind.wav");
                 var want = new AudioImporterSampleSettings
                 {
                     compressionFormat = AudioCompressionFormat.Vorbis,
@@ -166,7 +225,11 @@ namespace MazeRunner.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Spiders/Textures" }))
             {
                 var imp = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid));
-                if (imp.maxTextureSize != 64) { imp.maxTextureSize = 64; imp.SaveAndReimport(); }
+                // The kill shot looks it in the eyes: colour and normals need detail, the unused roughness maps do not.
+                bool normal = imp.assetPath.Contains("Norms");
+                int size = imp.assetPath.Contains("Roughness") ? 32 : 512;
+                var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (imp.maxTextureSize != size || imp.textureType != type) { imp.maxTextureSize = size; imp.textureType = type; imp.SaveAndReimport(); }
             }
         }
 
@@ -182,28 +245,10 @@ namespace MazeRunner.EditorTools
             return m;
         }
 
-        static Material LitMat(string name, Shader lit, string tex, Color tint, float smooth, float bump = 1f) => Mat(name, lit, m =>
+        static Material GemMat(string name, Color color, float glow, float metal) => Mat(name, AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Gem.shader"), m =>
         {
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Color.jpg"));
-            m.SetColor("_BaseColor", tint);
-            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Normal.jpg");
-            m.SetTexture("_BumpMap", n);
-            m.SetFloat("_BumpScale", bump);
-            if (n != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
-            m.SetFloat("_Smoothness", smooth);
-            m.SetFloat("_Metallic", 0f);
-            m.SetFloat("_EnvironmentReflections", 0f);
-            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-        });
-
-        static Material EmissiveMat(string name, Shader lit, Color color, float intensity, float metallic = 0f) => Mat(name, lit, m =>
-        {
-            m.SetColor("_BaseColor", color * 0.6f);
-            m.SetColor("_EmissionColor", color * intensity);
-            m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            m.SetFloat("_Metallic", metallic);
-            m.SetFloat("_Smoothness", 0.7f);
+            m.SetColor("_Color", color); m.SetFloat("_Glow", glow); m.SetFloat("_Metal", metal);
+            m.shaderKeywords = System.Array.Empty<string>();
         });
 
         // ── fonts ───────────────────────────────────────────────────────────────
@@ -263,6 +308,10 @@ namespace MazeRunner.EditorTools
             vig.smoothness.Override(0.45f);
             vig.color.Override(Color.black);
 
+            // Neutral here, animated by ScreenFx at runtime: being in the profile keeps their shader variants in the build.
+            p.Add<ChromaticAberration>(true).intensity.Override(0.05f);
+            p.Add<LensDistortion>(true).intensity.Override(-0.01f);
+
             foreach (var c in p.components) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, p); }
             EditorUtility.SetDirty(p);
             return p;
@@ -289,9 +338,9 @@ namespace MazeRunner.EditorTools
             // 32-bit too: many budget phones run 32-bit Android and reject arm64-only packages as "invalid".
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.bundleVersion = "1.2.0";
             // Google Play has versionCode 21 (v1.0.0); every upload must be higher.
-            if (PlayerSettings.Android.bundleVersionCode < 22) PlayerSettings.Android.bundleVersionCode = 22;
+            if (PlayerSettings.Android.bundleVersionCode < 23) PlayerSettings.Android.bundleVersionCode = 23;
 
             const string iconPath = Root + "/Art/Icon.png";
             var imp = (TextureImporter)AssetImporter.GetAtPath(iconPath);

@@ -7,7 +7,8 @@ namespace MazeRunner
     {
         public static Sfx I { get; private set; }
 
-        AudioSource _ambience, _oneShot, _heart;
+        AudioSource _ambience, _oneShot, _heart, _breath, _wind, _stage;
+        AudioClip[] _steps; int _step;
         AudioClip _click, _pickup, _shard, _key, _win, _lose, _warn, _heartbeat, _freeze;
 
         public static Sfx Create(Transform parent)
@@ -36,7 +37,12 @@ namespace MazeRunner
             _warn      = Synth("warn", 0.5f, t => Tone(t, 140f, 0.5f) * Mathf.Sin(t * 60f) * 0.5f);
             _freeze    = Synth("freeze", 0.9f, t => Noise(t) * Mathf.Exp(-t * 4f) * 0.25f + Tone(t, 1800f - t * 900f, 0.9f) * 0.15f);
             _heartbeat = Synth("heart", 0.8f, t => (Thump(t) + Thump(t - 0.22f) * 0.7f) * 0.8f);
-            _heart.clip = _heartbeat;
+            var bank = AssetBank.I;
+            _heart.clip = bank.Sound("heart") != null ? bank.Sound("heart") : _heartbeat;
+            _breath = Loop(bank.Sound("breath"));
+            _wind = Loop(bank.Sound("wind"));
+            _stage = gameObject.AddComponent<AudioSource>(); _stage.playOnAwake = false; // never pitched by slow motion
+            _steps = new[] { bank.Sound("step1"), bank.Sound("step2"), bank.Sound("step3"), bank.Sound("step4") };
             Apply();
         }
 
@@ -50,6 +56,50 @@ namespace MazeRunner
                 if (!_ambience.isPlaying) _ambience.Play();
             }
             else _ambience.Stop();
+            if (_wind.clip != null) { _wind.volume = Save.D.Music ? 0.3f : 0f; if (!_wind.isPlaying) _wind.Play(); }
+        }
+
+        AudioSource Loop(AudioClip clip)
+        {
+            var s = gameObject.AddComponent<AudioSource>();
+            s.clip = clip; s.loop = true; s.playOnAwake = false; s.volume = 0f;
+            return s;
+        }
+
+        void Update()
+        {
+            // Slow motion is something you hear: the whole world drops in pitch.
+            float k = Mathf.Lerp(0.5f, 1f, Flow.Slow);
+            _oneShot.pitch = k; _ambience.pitch = Mathf.Lerp(0.7f, 1f, Flow.Slow); _wind.pitch = k;
+        }
+
+        void Stage(string name, float v) { var c = AssetBank.I.Sound(name); if (c != null) _stage.PlayOneShot(c, v); }
+        public void Boom(float v = 1f) => Stage("boom", v);
+        public void WhooshIn() => Stage("whoosh_in", 0.8f);
+        public void WhooshOut() => Stage("whoosh_out", 0.7f);
+        public void Sting() => Stage("sting", 0.9f);
+        public void Screech(float v) => Stage("screech", v);
+        public void Hiss() => Stage("hiss", 0.9f);
+        public void Night() => Stage("night", 1f);
+        public void Relief() => Stage("relief", 0.8f);
+        public void Slip() => Stage("slip", 0.9f);
+        public void Thunder() => Stage("thunder", Random.Range(0.35f, 0.7f));
+        public void GateOpen() => Stage("gate", 0.8f);
+        public void Crumble(float v) => Play(AssetBank.I.Sound("crumble"), v);
+
+        /// <summary>A wall lands. Louder the closer it is to the camera's focus.</summary>
+        public void Slam(Vector3 at, bool stage = false)
+        {
+            if (stage) { Stage("slam", 1f); return; }
+            var lv = App.I.World != null ? App.I.World.Level : null;
+            float d = lv != null && lv.Player != null ? Vector3.Distance(lv.Player.transform.position, at) : 24f;
+            Play(AssetBank.I.Sound("slam"), Mathf.Lerp(1f, 0.18f, Mathf.InverseLerp(4f, 28f, d)));
+        }
+
+        public void Step()
+        {
+            var c = _steps[_step++ % _steps.Length];
+            if (c != null) _oneShot.PlayOneShot(c, Random.Range(0.16f, 0.26f));
         }
 
         public void Click() => Play(_click, 1f);
@@ -71,6 +121,14 @@ namespace MazeRunner
             _heart.volume = Mathf.MoveTowards(_heart.volume, t * 0.9f, Time.unscaledDeltaTime * 2f);
             _heart.pitch = Mathf.Lerp(0.9f, 1.5f, t);
             if (_heart.volume <= 0.001f && t <= 0.01f) _heart.Stop();
+            if (_breath.clip != null)
+            {
+                float b = Mathf.InverseLerp(0.3f, 0.9f, t);
+                if (b > 0.01f && !_breath.isPlaying) _breath.Play();
+                _breath.volume = Mathf.MoveTowards(_breath.volume, b * 0.55f, Time.unscaledDeltaTime * 0.6f);
+                _breath.pitch = Mathf.Lerp(0.95f, 1.25f, t);
+                if (_breath.volume <= 0.001f && b <= 0.01f) _breath.Stop();
+            }
         }
 
         public static void Vibrate()

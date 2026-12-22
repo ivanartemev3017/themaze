@@ -15,7 +15,9 @@ namespace MazeRunner
         public const float Thick = 0.7f;
         public const float PillarT = 0.95f;
         public const float PillarH = WallH + 0.18f;
-        const int Chunk = 6;
+        public const int Chunk = 6;
+        const float Foot = 0.35f;    // walls reach below the floor so the shock ring never opens a gap
+        const float Bevel = 0.09f;
 
         public MazeData Maze { get; private set; }
         readonly Dictionary<Edge, WallSlab> _slabs = new();
@@ -47,6 +49,7 @@ namespace MazeRunner
             BuildFloor();
             BuildFixedWalls();
             BuildSlabs();
+            Decor.Build(transform, maze, theme);
             maze.WallChanged += OnWallChanged;
         }
 
@@ -64,7 +67,7 @@ namespace MazeRunner
             {
                 var kit = new MeshKit { TopUV = 0.25f };
                 int x1 = Mathf.Min(cx + Chunk, Maze.W), y1 = Mathf.Min(cy + Chunk, Maze.H);
-                kit.Floor(cx * Cell, cy * Cell, x1 * Cell, y1 * Cell, 0f);
+                kit.Floor(cx * Cell, cy * Cell, x1 * Cell, y1 * Cell, 0f, 1f);
                 var go = MeshKit.Spawn($"Floor {cx},{cy}", transform, kit.Build("Floor"), _theme.Floor, _theme.Floor);
                 go.isStatic = true;
             }
@@ -73,10 +76,10 @@ namespace MazeRunner
             const float m = 40f;
             float w = Maze.W * Cell, h = Maze.H * Cell;
             var ground = new MeshKit { TopUV = 0.2f };
-            ground.Floor(-m, -m, w + m, 0, -0.02f);
-            ground.Floor(-m, h, w + m, h + m, -0.02f);
-            ground.Floor(-m, 0, 0, h, -0.02f);
-            ground.Floor(w, 0, w + m, h, -0.02f);
+            ground.Floor(-m, -m, w + m, 0, -0.02f, 8f);
+            ground.Floor(-m, h, w + m, h + m, -0.02f, 8f);
+            ground.Floor(-m, 0, 0, h, -0.02f, 8f);
+            ground.Floor(w, 0, w + m, h, -0.02f, 8f);
             MeshKit.Spawn("Ground", transform, ground.Build("Ground"), _theme.Ground, _theme.Ground);
 
             var col = new GameObject("FloorCollider");
@@ -105,7 +108,8 @@ namespace MazeRunner
                     // Pillar at grid vertex (i, j).
                     var p = new Vector3(i * Cell, 0, j * Cell);
                     float pt = PillarT * 0.5f;
-                    kit.Box(p + new Vector3(-pt, 0, -pt), p + new Vector3(pt, PillarH, pt));
+                    kit.Block = true; kit.Pivot = new Vector2(p.x, p.z);
+                    kit.Box(p + new Vector3(-pt, -Foot, -pt), p + new Vector3(pt, PillarH, pt), 0.12f);
                     AddCollider(colliders, p + new Vector3(0, PillarH * 0.5f, 0), new Vector3(PillarT, PillarH, PillarT));
 
                     // Vertical edge (i, j) and horizontal edge (i, j) owned by this vertex.
@@ -122,7 +126,9 @@ namespace MazeRunner
         {
             if (Maze.IsShiftable(e) || !Maze.HasWall(e)) return;
             var (min, max) = WallBounds(e);
-            kit.Box(min, max);
+            var c = EdgeCenter(e);
+            kit.Block = true; kit.Pivot = new Vector2(c.x, c.z);
+            kit.Box(min - Vector3.up * Foot, max, Bevel);
             AddCollider(colliders, (min + max) * 0.5f, max - min);
         }
 
@@ -163,9 +169,27 @@ namespace MazeRunner
         {
             var (min, max) = WallBounds(new Edge(vertical, 0, 0));
             var c = EdgeCenter(new Edge(vertical, 0, 0));
-            var kit = new MeshKit();
-            kit.Box(min - c, max - c);
+            // Pivot (0,0) in object space: the shader moves the whole slab as one block.
+            var kit = new MeshKit { Block = true };
+            kit.Box(min - c - Vector3.up * Foot, max - c, Bevel);
             return kit.Build(vertical ? "SlabV" : "SlabH");
+        }
+
+        /// <summary>How far a wall stands out of the floor right now, 0..1 — what light and shadow see.</summary>
+        public float Raised(Edge e)
+        {
+            if (_slabs.TryGetValue(e, out var slab)) return slab.Raised;
+            return Maze.HasWall(e) ? 1f : 0f;
+        }
+
+        public WallSlab Slab(Edge e) => _slabs.TryGetValue(e, out var s) ? s : null;
+
+        /// <summary>Gravel falls from a random standing slab around a point: the maze is losing its patience.</summary>
+        public void Tremor(Vector3 around, float radius)
+        {
+            foreach (var s in _slabs.Values)
+                if (s.Up && Random.value < 0.35f && (s.transform.position - around).sqrMagnitude < radius * radius)
+                    for (int i = 0; i < 3; i++) Fx.I?.WallDrizzle(s);
         }
 
         void OnWallChanged(Edge e, bool on)
@@ -182,6 +206,7 @@ namespace MazeRunner
                 SpawnStrip(s.Close, _warnClose, duration);
                 SpawnStrip(s.Open, _warnOpen, duration);
                 if (_slabs.TryGetValue(s.Open, out var slab)) slab.Tremble(duration);
+                if (_slabs.TryGetValue(s.Close, out var rising)) rising.Peek(duration);
             }
         }
 
@@ -204,6 +229,7 @@ namespace MazeRunner
         {
             foreach (var m in _markers) if (m != null) Destroy(m);
             _markers.Clear();
+            foreach (var slab in _slabs.Values) slab.Calm();
         }
 
         void Update()

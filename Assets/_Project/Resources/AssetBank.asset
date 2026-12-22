@@ -18,57 +18,123 @@ MonoBehaviour:
     WallTop: {fileID: 2100000, guid: 56f5eaeede559f54480806455acf1984, type: 2}
     Floor: {fileID: 2100000, guid: 785c7caa9364c5041b4eb75f226891d7, type: 2}
     Ground: {fileID: 2100000, guid: 256a7faba83a31345b5174a89143ba87, type: 2}
-    Ambient: {r: 0.16, g: 0.18, b: 0.22, a: 1}
-    Moon: {r: 0.55, g: 0.65, b: 0.95, a: 1}
-    MoonIntensity: 0.6
-    Torch: {r: 1, g: 0.64, b: 0.32, a: 1}
-    Exit: {r: 0.4, g: 1, b: 0.75, a: 1}
+    Ambient: {r: 0.2, g: 0.22, b: 0.28, a: 1}
+    AmbientSky: {r: 0.38, g: 0.43, b: 0.54, a: 1}
+    AmbientGround: {r: 0.22, g: 0.23, b: 0.25, a: 1}
+    MoonDir: {x: 0.62, y: 0.8, z: 0.36}
+    Mist: {r: 0.72, g: 0.77, b: 0.84, a: 1}
+    MistAmount: 0.42
+    Fog: {r: 0.1, g: 0.13, b: 0.19, a: 1}
+    Dust: {r: 0.62, g: 0.6, b: 0.55, a: 1}
+    Mote: {r: 0.75, g: 0.85, b: 1, a: 1}
+    Rubble: {r: 0.27, g: 0.28, b: 0.26, a: 1}
+    Wind: {x: 0.25, y: -0.05, z: 0.1}
+    Storm: 1
+    EnemyRim: {r: 0.16, g: 0.22, b: 0.36, a: 1}
+    Moon: {r: 0.6, g: 0.69, b: 0.92, a: 1}
+    MoonIntensity: 0.52
+    Torch: {r: 1, g: 0.7, b: 0.4, a: 1}
+    Exit: {r: 0.35, g: 1, b: 0.72, a: 1}
     Accent: {r: 0.95, g: 0.75, b: 0.35, a: 1}
-    EnemyTint: {r: 0.06, g: 0.05, b: 0.05, a: 1}
-    Background: {r: 0.02, g: 0.025, b: 0.03, a: 1}
+    EnemyTint: {r: 0.75, g: 0.7, b: 0.7, a: 1}
+    EnemyTex: {fileID: 2800000, guid: 12d8d12db67226645af678c01335d6fd, type: 3}
+    Background: {r: 0.1, g: 0.13, b: 0.19, a: 1}
   - Id: sewer
     WallSide: {fileID: 2100000, guid: 8144161ebc8f85a46968faf0cfb5a645, type: 2}
     WallTop: {fileID: 2100000, guid: e710f789cda9823469a8794b68255c28, type: 2}
     Floor: {fileID: 2100000, guid: 4bc0597d9af55ed4b800caa46f03bb81, type: 2}
     Ground: {fileID: 2100000, guid: ca27df0424695054ba8ec7c0dca3564f, type: 2}
-    Ambient: {r: 0.14, g: 0.17, b: 0.19, a: 1}
-    Moon: {r: 0.55, g: 0.8, b: 0.75, a: 1}
-    MoonIntensity: 0.5
-    Torch: {r: 1, g: 0.72, b: 0.4, a: 1}
-    Exit: {r: 0.55, g: 0.85, b: 1, a: 1}
+    Ambient: {r: 0.17, g: 0.21, b: 0.22, a: 1}
+    AmbientSky: {r: 0.32, g: 0.42, b: 0.42, a: 1}
+    AmbientGround: {r: 0.18, g: 0.24, b: 0.23, a: 1}
+    MoonDir: {x: -0.45, y: 0.85, z: 0.42}
+    Mist: {r: 0.52, g: 0.72, b: 0.6, a: 1}
+    MistAmount: 0.85
+    Fog: {r: 0.06, g: 0.11, b: 0.1, a: 1}
+    Dust: {r: 0.5, g: 0.54, b: 0.5, a: 1}
+    Mote: {r: 0.7, g: 1, b: 0.9, a: 1}
+    Rubble: {r: 0.22, g: 0.2, b: 0.18, a: 1}
+    Wind: {x: 0, y: -2.6, z: 0}
+    Storm: 0
+    EnemyRim: {r: 0.1, g: 0.26, b: 0.22, a: 1}
+    Moon: {r: 0.5, g: 0.82, b: 0.74, a: 1}
+    MoonIntensity: 0.42
+    Torch: {r: 1, g: 0.68, b: 0.34, a: 1}
+    Exit: {r: 0.45, g: 0.82, b: 1, a: 1}
     Accent: {r: 0.95, g: 0.75, b: 0.35, a: 1}
-    EnemyTint: {r: 0.08, g: 0.1, b: 0.06, a: 1}
-    Background: {r: 0.015, g: 0.025, b: 0.03, a: 1}
+    EnemyTint: {r: 0.42, g: 0.5, b: 0.36, a: 1}
+    EnemyTex: {fileID: 2800000, guid: 635e5ec765a1b364585d5df3dcf01d01, type: 3}
+    Background: {r: 0.06, g: 0.11, b: 0.1, a: 1}
   - Id: sands
     WallSide: {fileID: 2100000, guid: f883d4ab7ab7f644eabdc4396a2a1605, type: 2}
     WallTop: {fileID: 2100000, guid: b9636ef0e9bcf9441bb4313a2c4b6ed8, type: 2}
     Floor: {fileID: 2100000, guid: 811ea4847ac4fe443be68df177ef8fb0, type: 2}
     Ground: {fileID: 2100000, guid: 51cf7d0ae0baec64b819f3dead43f444, type: 2}
-    Ambient: {r: 0.2, g: 0.16, b: 0.12, a: 1}
-    Moon: {r: 1, g: 0.82, b: 0.62, a: 1}
-    MoonIntensity: 0.55
-    Torch: {r: 1, g: 0.62, b: 0.3, a: 1}
-    Exit: {r: 0.45, g: 1, b: 0.9, a: 1}
+    Ambient: {r: 0.25, g: 0.2, b: 0.16, a: 1}
+    AmbientSky: {r: 0.38, g: 0.38, b: 0.5, a: 1}
+    AmbientGround: {r: 0.29, g: 0.22, b: 0.18, a: 1}
+    MoonDir: {x: 0.75, y: 0.7, z: -0.28}
+    Mist: {r: 0.86, g: 0.66, b: 0.44, a: 1}
+    MistAmount: 0.6
+    Fog: {r: 0.17, g: 0.12, b: 0.09, a: 1}
+    Dust: {r: 0.78, g: 0.62, b: 0.42, a: 1}
+    Mote: {r: 1, g: 0.8, b: 0.55, a: 1}
+    Rubble: {r: 0.42, g: 0.32, b: 0.21, a: 1}
+    Wind: {x: 4.2, y: -0.1, z: 1.1}
+    Storm: 0
+    EnemyRim: {r: 0.26, g: 0.17, b: 0.1, a: 1}
+    Moon: {r: 1, g: 0.78, b: 0.56, a: 1}
+    MoonIntensity: 0.5
+    Torch: {r: 1, g: 0.58, b: 0.24, a: 1}
+    Exit: {r: 0.4, g: 1, b: 0.88, a: 1}
     Accent: {r: 0.95, g: 0.75, b: 0.35, a: 1}
-    EnemyTint: {r: 0.32, g: 0.2, b: 0.1, a: 1}
-    Background: {r: 0.04, g: 0.03, b: 0.025, a: 1}
+    EnemyTint: {r: 0.85, g: 0.7, b: 0.52, a: 1}
+    EnemyTex: {fileID: 2800000, guid: 635e5ec765a1b364585d5df3dcf01d01, type: 3}
+    Background: {r: 0.17, g: 0.12, b: 0.09, a: 1}
   Player: {fileID: 4416926081852918481, guid: d69c00d62eefa8d4b8447c23a2938aa9, type: 3}
   Spider: {fileID: 1705849404070370923, guid: f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6, type: 3}
   SpiderWalk: {fileID: 7400000, guid: a7b9c1d3e5f7a9b1c3d5e7f9a1b3c5d7, type: 2}
   SpiderIdle: {fileID: 7400000, guid: b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8, type: 2}
+  SpiderAttack: {fileID: 7400000, guid: fd8b56a891128ac41a7fc31f13681e01, type: 2}
   EnemyMat: {fileID: 2100000, guid: b52e4e47a7d061a42b01915cdc293101, type: 2}
   Hourglass: {fileID: 919132149155446097, guid: 15aa0e90a725e9e47a8f0741aa5aa875, type: 3}
   Crystal: {fileID: 919132149155446097, guid: 0dab79f0e43aaae4592f1aaec6dcbf46, type: 3}
   ShardMat: {fileID: 2100000, guid: 69a9ea1be439b3346b42bbf286ab9ad9, type: 2}
   KeyMat: {fileID: 2100000, guid: 99d46e2c44983a048b4930d27f8c863a, type: 2}
   HourglassMat: {fileID: 2100000, guid: 38e4c26e7802b0449b35866ae4c2aad7, type: 2}
+  HourglassGlass: {fileID: 2100000, guid: f53b41f57fa06644d894c47cfd95dfcf, type: 2}
   CrystalMat: {fileID: 2100000, guid: 84faa1b44db76b9418469428214c81eb, type: 2}
   GateMat: {fileID: 2100000, guid: 6328f0c9591ea5c43b761f00120ddb27, type: 2}
+  PlayerMat: {fileID: 2100000, guid: 8445eca89722025468a18d933b6b450e, type: 2}
   Glow: {fileID: 2100000, guid: 4c6e9afa0cc8d134c9a5f6ce631a3359, type: 2}
+  Leaf: {fileID: 2100000, guid: 208ee09430daaa64cae5beb3d3408d8d, type: 2}
+  Puff: {fileID: 2100000, guid: 3318be4826646e746b6a10e0f9ffbecd, type: 2}
+  WallShadow: {fileID: 2100000, guid: ad753dd353f4cc743b1a3ffc832b7558, type: 2}
   Profile: {fileID: 11400000, guid: fe0d6396fe10df140ba351377544697f, type: 2}
   Ambience: {fileID: 8300000, guid: b3bf537746adeea4d8022dfa14a36e18, type: 3}
   Shift: {fileID: 8300000, guid: e98c5f6f114afe440bc4ee28a71223c5, type: 3}
   Growl: {fileID: 8300000, guid: 7c5a626fd01bb4b46a58652ccd572cef, type: 3}
-  Tick: {fileID: 8300000, guid: 34373ad058952b6448ff1495067cbf55, type: 3}
+  Sounds:
+  - {fileID: 8300000, guid: ea947e813409d8a42b0355083033db68, type: 3}
+  - {fileID: 8300000, guid: e3725d85a873bf7469cb57defe0d999f, type: 3}
+  - {fileID: 8300000, guid: 4b5d40c02a73ca2469871954abc4d3f6, type: 3}
+  - {fileID: 8300000, guid: b6f2379f9d0bb4f4981f11c9e4a35f5a, type: 3}
+  - {fileID: 8300000, guid: 8472b6d1efd6c8b4ca0d5948e367a254, type: 3}
+  - {fileID: 8300000, guid: 76737ca3640d83c42bc31dcba314aba9, type: 3}
+  - {fileID: 8300000, guid: 4cddf0db387836446a2148c7f2296195, type: 3}
+  - {fileID: 8300000, guid: 1be5cc0416b41234f9ed32a2d8eb5ae6, type: 3}
+  - {fileID: 8300000, guid: bf459a6504089584fa8718a77672fd8b, type: 3}
+  - {fileID: 8300000, guid: b553737c456e0ba409acc67cadd9963f, type: 3}
+  - {fileID: 8300000, guid: a68b081915e278d4ba3d4b67540f6622, type: 3}
+  - {fileID: 8300000, guid: bfe8e414cbcc845489ee9e2e5595454a, type: 3}
+  - {fileID: 8300000, guid: 7dbd4aa0f7d12dd4bab57100b584d6f9, type: 3}
+  - {fileID: 8300000, guid: edd412265121a8a48b5c37267b39e54d, type: 3}
+  - {fileID: 8300000, guid: f3e887fa371dbef4cb40a4369ef4558d, type: 3}
+  - {fileID: 8300000, guid: 3d6086ecbf459b646b3353f8a46d1c1d, type: 3}
+  - {fileID: 8300000, guid: a24675b225b7834448e8d1c93d612b87, type: 3}
+  - {fileID: 8300000, guid: d35135bf08e55514f984d389d1a1b549, type: 3}
+  - {fileID: 8300000, guid: 66843f20e795973418a9ea9fc8c354dd, type: 3}
+  - {fileID: 8300000, guid: a9df3d060cd4d5a4dafc2de5b13d8603, type: 3}
+  - {fileID: 8300000, guid: 29329c806c434534a95c267f7b0b3ef2, type: 3}
   Font: {fileID: 11400000, guid: 7733f5c7b920cda4daad6df479b5becc, type: 2}
   TitleFont: {fileID: 11400000, guid: 2ce591963160a1245a27f732a67638b0, type: 2}

@@ -14,6 +14,7 @@ namespace MazeRunner
         BoxCollider _barsCol;
         Material _beamMat, _haloMat;
         Light _light;
+        MazeLight.Accent _accent;
         Color _openColor, _lockedColor = new(1f, 0.55f, 0.15f);
 
         public static ExitGate Spawn(Transform parent, MazeData m, ThemeAssets theme, bool locked)
@@ -83,6 +84,7 @@ namespace MazeRunner
             g._light.transform.localPosition = new Vector3(0, 2.5f, 1.5f);
             g._light.range = 10f; g._light.intensity = 6f; g._light.shadows = LightShadows.None;
 
+            if (MazeLight.I != null) g._accent = MazeLight.I.AddAccent(go.transform, new Vector3(0, 1.6f, -1.1f), theme.Exit, 11f, 2.2f);
             g.SetOpen(!locked, instant: true);
             return g;
         }
@@ -94,6 +96,12 @@ namespace MazeRunner
             _beamMat.SetColor("_Color", new Color(c.r, c.g, c.b, open ? 0.9f : 0.35f));
             _haloMat.SetColor("_Color", new Color(c.r, c.g, c.b, open ? 1.1f : 0.5f));
             _light.color = c;
+            if (_accent != null) { _accent.Color = c; _accent.Power = open ? 2.2f : 1.1f; }
+            if (!instant && open)
+            {
+                Sfx.I?.GateOpen();
+                for (int i = 0; i < 10; i++) Fx.I?.Sparkle(transform.position + transform.right * Random.Range(-1.5f, 1.5f) + Vector3.up * 0.2f, new Color(1f, 0.8f, 0.5f), 3);
+            }
             _barsCol.enabled = !open;
             float y = open ? -(MazeView.WallH + 0.4f) : 0f;
             DOTween.Kill(_bars);

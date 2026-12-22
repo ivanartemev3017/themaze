@@ -36,6 +36,8 @@ namespace MazeRunner
         public static Sprite Gear => _gear ??= Make(128, GearShape, 0);
         public static Sprite KeyIcon => _key ??= Make(96, KeyShape, 0);
         public static Sprite Clock => _clock ??= Make(96, ClockShape, 0);
+        static Sprite _bolt;
+        public static Sprite Bolt => _bolt ??= Make(96, BoltShape, 0);
         public static Sprite Soft => _soft ??= Make(128, (x, y) => Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 1.6f), 0);
 
         static float Edge(float d) => Mathf.Clamp01(d * 40f + 0.5f);
@@ -98,6 +100,15 @@ namespace MazeRunner
             float shaft = Box(x - 0.25f, y, 0.55f, 0.1f);
             float bit = Mathf.Max(Box(x - 0.55f, y - 0.18f, 0.08f, 0.18f), Box(x - 0.3f, y - 0.15f, 0.07f, 0.14f));
             return Mathf.Max(bow, Mathf.Max(shaft, bit));
+        }
+
+        static float BoltShape(float x, float y)
+        {
+            // Two overlapping triangles make a lightning bolt.
+            float Tri(Vector2 a, Vector2 b, Vector2 c) { var p = new Vector2(x, y); return Mathf.Min(EdgeDist(a, b, p), Mathf.Min(EdgeDist(b, c, p), EdgeDist(c, a, p))); }
+            float up = Tri(new Vector2(0.28f, 0.95f), new Vector2(-0.62f, -0.12f), new Vector2(0.18f, -0.02f));
+            float down = Tri(new Vector2(-0.28f, -0.95f), new Vector2(0.62f, 0.12f), new Vector2(-0.18f, 0.02f));
+            return Edge(Mathf.Max(up, down));
         }
 
         static float ClockShape(float x, float y)
@@ -237,6 +248,9 @@ namespace MazeRunner
                 var t = Text(bg.transform, label, fontSize, style == Style.Primary ? AmberDark : Ink, title: true);
                 t.rectTransform.Fill();
                 t.textWrappingMode = TextWrappingModes.NoWrap;
+                // Long words in either language shrink instead of leaving the button.
+                t.margin = new Vector4(16f, 0f, 16f, 0f);
+                t.enableAutoSizing = true; t.fontSizeMax = fontSize; t.fontSizeMin = fontSize * 0.55f;
             }
             return btn;
         }
