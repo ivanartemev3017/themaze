@@ -31,7 +31,7 @@ namespace MazeRunner
             if (showcase)
             {
                 ExitGate.Spawn(go.transform, w.Maze, w.Theme, false);
-                Music.I?.Enter(cfg.ThemeIndex, Showcase.Rhythm); Music.I?.Calm(0.9f, 0.35f);
+                Metronome.I?.Enter(Showcase.Rhythm, 0.2f);
                 go.AddComponent<Showcase>().Init(w.Maze, w.View, w.Theme, rig, cfg.Seed);
             }
             else
@@ -39,7 +39,7 @@ namespace MazeRunner
                 var levelGo = new GameObject("Level");
                 levelGo.transform.SetParent(go.transform, false);
                 w.Level = levelGo.AddComponent<LevelController>();
-                Music.I?.Enter(cfg.ThemeIndex, cfg.ShiftInterval, cfg.Level % 2);
+                Metronome.I?.Enter(cfg.ShiftInterval);
                 w.Level.Setup(cfg, w.Maze, w.View, rig, w.Theme);
             }
             return w;
@@ -78,7 +78,7 @@ namespace MazeRunner
     /// </summary>
     public sealed class Showcase : MonoBehaviour
     {
-        public const float Rhythm = 5.5f;
+        public const float Rhythm = Metronome.Interval * 4f;
         MazeData _m; MazeView _v; CameraRig _rig; System.Random _rng;
         PlayerController _runner;
         System.Collections.Generic.List<Vector2Int> _path; int _i;
@@ -118,7 +118,7 @@ namespace MazeRunner
                 _plan = ShiftPlanner.Plan(_m, _rng, 5, new[] { _runner.Cell });
                 _v.ShowWarning(_plan, 1.6f);
             }
-            if (_plan != null) Music.I?.SlamIn(_t);
+            Metronome.I?.Meet(_t);
             if (_t <= 0f)
             {
                 _v.ClearWarnings();
@@ -127,7 +127,6 @@ namespace MazeRunner
                 _plan = null;
                 _rig.Shake(0.22f);
                 foreach (var w in _v.Wheels) w.Turn(_runner, null, null);
-                Music.I?.Slam(0.15f);
                 _t = Rhythm;
             }
         }

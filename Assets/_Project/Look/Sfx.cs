@@ -78,7 +78,10 @@ namespace MazeRunner
         public void WhooshIn() => Stage("whoosh_in", 0.8f);
         public void WhooshOut() => Stage("whoosh_out", 0.7f);
         public void Sting() => Stage("sting", 0.9f);
-        public void Screech(float v) => Stage("screech", v);
+        /// <summary>Dry mandibles, close by. Never a scream.</summary>
+        public void Chitter(float v) => Stage("chitter", v);
+        /// <summary>It has you: a dull blow, a crunch, a few clicks at the ear, nothing.</summary>
+        public void Bite() => Stage("bite", 1f);
         public void Hiss() => Stage("hiss", 0.9f);
         public void Night() => Stage("night", 1f);
         public void Relief() => Stage("relief", 0.8f);

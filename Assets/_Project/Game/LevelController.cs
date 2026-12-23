@@ -278,7 +278,7 @@ namespace MazeRunner
             Player.Torch.Threat = near != null ? near.transform : null;
             Sfx.I?.SetTension(Fear);
             bool chased = false; foreach (var e in _enemies) chased |= e.Chasing && !e.Frozen;
-            Music.I?.Mix(Fear, Mathf.Clamp01(Player.Velocity.magnitude / 4f), chased, TimeLeft < 12f || _rush);
+            Metronome.I?.Press(Mathf.Max(Mathf.InverseLerp(35f, 6f, TimeLeft), _rush ? 0.7f : chased ? 0.35f : 0f));
             _rig.Tighten = Fear * 0.55f;
             var fx = ScreenFx.I;
             if (fx != null)
@@ -346,13 +346,7 @@ namespace MazeRunner
                     if (!_shiftHintShown && Cfg.Chapter == 0 && Cfg.Level <= 1) { _shiftHintShown = true; Toast?.Invoke(Loc.Get("hint_shift")); }
                 }
             }
-            if (Music.I != null)
-            {
-                bool ahead = _pending != null && (_pending.Count > 0 || Maze.Wheels.Count > 0) && _shiftTimer > 0f;
-                // The slam lands on the first beat of a bar; just before it the music holds its breath.
-                if (ahead) Music.I.SlamIn(_shiftTimer / Mathf.Max(0.05f, Time.timeScale));
-                Music.I.Hold = ahead && State == Phase.Playing ? Mathf.InverseLerp(0.5f, 0.12f, _shiftTimer) * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(6f, 22f, PendingDistance())) : 0f;
-            }
+            Metronome.I?.Meet(_shiftTimer); // the stone lands on a tick
             if (!_filmShift && !_opening && _pending != null && _shiftTimer <= 0.35f && State == Phase.Playing && _crossed.Count == 0)
                 _filmShift = _cinema.Shift(_pending);
             if (_shiftTimer <= 0f)
@@ -364,14 +358,6 @@ namespace MazeRunner
         }
 
         bool _filmShift;
-
-        float PendingDistance()
-        {
-            float best = 99f;
-            foreach (var s in _pending) best = Mathf.Min(best, Vector3.Distance(MazeView.EdgeCenter(s.Close), Player.transform.position));
-            foreach (var w in Maze.Wheels) best = Mathf.Min(best, Vector3.Distance(MazeView.CellCenter(w.Center), Player.transform.position));
-            return best;
-        }
 
         // ── the first thirty seconds ────────────────────────────────────────────
         static int _lastSeed;
@@ -461,7 +447,9 @@ namespace MazeRunner
             if (applied > 0)
             {
                 Sfx.I?.Shift();
-                Music.I?.Slam(1f - Mathf.InverseLerp(4f, 26f, Mathf.Sqrt(nearest)));
+#if UNITY_EDITOR
+                if (Metronome.Trace) Debug.Log($"[MR] shift lands {Metronome.I.OffBy():F0} ms from a tick");
+#endif
                 float power = Mathf.Lerp(0.62f, 0.32f, Mathf.InverseLerp(6f, 30f, Mathf.Sqrt(nearest)));
                 _rig.Shake(power);
                 MazeLight.I.Shock(heart, 0.34f);
@@ -494,8 +482,7 @@ namespace MazeRunner
             _rush = true;
             Cfg.ShiftInterval = RushInterval; Cfg.EnemySpeed = Mathf.Max(Cfg.EnemySpeed, RushWalk);
             if (_pending == null) _shiftTimer = Mathf.Min(_shiftTimer, RushInterval);
-            Music.I?.Enter(Cfg.ThemeIndex, RushInterval, Cfg.Level % 2);
-            Music.I?.Slam(1f);
+            Metronome.I?.Enter(RushInterval);
             Sfx.I?.Growl(); Sfx.I?.Boom();
             _rig.Shake(0.45f); MazeLight.I.Shock(Player.transform.position, 0.3f);
             foreach (var e in _enemies) e.Hear(Player.Cell);
@@ -632,7 +619,7 @@ namespace MazeRunner
                 StarExit = true, StarPar = Elapsed <= Cfg.ParTime, StarShards = ShardsGot >= ShardsTotal,
             };
             _result.NewBest = Save.Record(Cfg, _result.Stars, Elapsed);
-            if (Music.I != null) { Music.I.Calm(1f, Cfg.Boss ? 0f : 0.6f); Music.I.Hold = 0f; Music.I.Slam(Cfg.Boss ? 1f : 0.5f); }
+            if (Cfg.Boss) Metronome.I?.Cut(); else Metronome.I?.RunDown();
             if (Cfg.Boss) foreach (var e in _enemies) e.Freeze(99f); // the clock has stopped, and so has everyone who lived by it
             CalmDown();
             _endTimer = _cinema.Escaped(Gate);
@@ -642,7 +629,7 @@ namespace MazeRunner
         void Lose(string reason)
         {
             State = Phase.Lost;
-            if (Music.I != null) { Music.I.Hold = 0f; Music.I.Cut(); }
+            if (_killer != null) Metronome.I?.Cut(); else Metronome.I?.RunDown(); // caught: silence in the middle of a beat
             Player.InputEnabled = false;
             CalmDown();
             _result = new LevelResult { Cfg = Cfg, Won = false, Reason = reason, Time = Elapsed };

@@ -18,7 +18,7 @@ namespace MazeRunner.Dev
         public static string OutDir = "Temp/mr_shots";
 
         RenderTexture _rt;
-        float _deadline;
+        float _deadline; System.Action _click;
 
         void Awake()
         {
@@ -31,6 +31,7 @@ namespace MazeRunner.Dev
 
         void Update()
         {
+            if (_click != null) { var c = _click; _click = null; c(); }
             if (Time.realtimeSinceStartup > _deadline) { Debug.LogWarning("[MR] director watchdog timeout"); Quit(); }
         }
         int _w = 2340, _h = 1080;
@@ -93,10 +94,11 @@ namespace MazeRunner.Dev
                     case "towheel": { var lv = App.I.World.Level; var w = lv.Maze.Wheels[int.Parse(a[1])]; lv.Player.Teleport(MazeView.CellCenter(w.Center + new Vector2Int(int.Parse(a[2]), int.Parse(a[3])))); break; }
                     case "wheels": Debug.Log($"[MR] wheel turns {WheelRig.Turns} faults {WheelRig.Faults}"); break;
                     case "shifts": { var lv = App.I.World.Level; int n = int.Parse(a[1]); var rng = new System.Random(3); for (int i = 0; i < n && lv != null; i++) { var w = lv.Maze.Wheels[rng.Next(lv.Maze.Wheels.Count)]; lv.Player.Teleport(MazeView.CellCenter(w.Center) + new Vector3((float)rng.NextDouble() * 13f - 6.5f, 0, (float)rng.NextDouble() * 13f - 6.5f)); lv.DevTimeLeft(99f); foreach (var en in lv.Enemies) en.Freeze(1.05f); lv.DevShiftIn(0.05f); yield return new WaitForSeconds(1.15f); } break; }
-                    case "level": Debug.Log($"[MR] music level {Music.Level:F2} paused {Flow.Paused}"); break;
+                    case "cam": Debug.Log($"[MR] cam shot weight {App.I.Rig.ShotWeight:F2} pos {App.I.Rig.transform.position} runner {(App.I.World.Level != null ? App.I.World.Level.Player.transform.position : Vector3.zero)}"); break;
+                    case "retry": _click = App.I.Retry; yield return Frames(2); Attach(); break; // the way a button does it: from Update, before the coroutines
                     case "tidy": { int[] far = { 16, 7, 4, 5 }; for (int i = 0; i < Save.D.Stars.Length; i++) Save.D.Stars[i] = i % LevelConfig.LevelsPerChapter < far[i / LevelConfig.LevelsPerChapter] ? (i * 7 % 5 < 3 ? 3 : 2) : 0; break; } // a plausible player for the store pictures
                     case "wary": Wary = a[1] == "1"; break;
-                    case "trace": Music.Trace = true; break;
+                    case "trace": Metronome.Trace = a.Length < 2 || a[1] == "1"; break;
                     case "real": { float until = Time.realtimeSinceStartup + F(a[1]); while (Time.realtimeSinceStartup < until) { PlayerController.BotInput = Steer(App.I.World.Level); yield return null; } PlayerController.BotInput = null; break; }
                     case "next": App.I.PlayNext(); break;
                     case "forget": Save.D.SceneCount = null; Save.D.SceneAt = null; Save.D.PlayTime = Save.D.LastScene = 0f; Save.D.Once.Clear(); Director.Force = false; break;

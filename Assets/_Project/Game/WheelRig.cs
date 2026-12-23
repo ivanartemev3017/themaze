@@ -180,12 +180,12 @@ namespace MazeRunner
                 _warn -= dt;
                 float k = 1f - Mathf.Clamp01(_warn / _warnTotal);
                 _handT.localRotation = Quaternion.Euler(0f, Sign * 360f * (k * 0.6f + k * k * 1.4f), 0f);
-                float a = 1.2f + 1.6f * k + 1.2f * Music.Beat;
+                float a = 1.2f + 1.6f * k + 1.2f * Metronome.Beat;
                 var c = _dial.GetColor("_Color"); c.a = a * 0.7f; _dial.SetColor("_Color", c); c.a = a * 1.3f; _hand.SetColor("_Color", c);
             }
             else if (!Turning)
             {
-                var c = _dial.GetColor("_Color"); c.a = Mathf.MoveTowards(c.a, 0.45f + 0.35f * Music.Beat, dt * 3f); _dial.SetColor("_Color", c);
+                var c = _dial.GetColor("_Color"); c.a = Mathf.MoveTowards(c.a, 0.45f + 0.35f * Metronome.Beat, dt * 3f); _dial.SetColor("_Color", c);
             }
             if (!Turning) return;
 

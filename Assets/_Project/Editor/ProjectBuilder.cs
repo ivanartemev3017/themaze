@@ -224,13 +224,13 @@ namespace MazeRunner.EditorTools
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var imp = (AudioImporter)AssetImporter.GetAtPath(path);
                 var set = imp.defaultSampleSettings;
-                if (path.Contains("/Music/")) { ConfigureMusic(imp); continue; }
                 bool loop = path.Contains("ambience") || path.EndsWith("/wind.wav");
+                bool beat = path.Contains("/tick") || path.EndsWith("/tock.wav"); // must start on the sample it is told to
                 var want = new AudioImporterSampleSettings
                 {
-                    compressionFormat = AudioCompressionFormat.Vorbis,
+                    compressionFormat = beat ? AudioCompressionFormat.ADPCM : AudioCompressionFormat.Vorbis,
                     quality = 0.45f,
-                    loadType = loop ? AudioClipLoadType.Streaming : AudioClipLoadType.CompressedInMemory,
+                    loadType = loop ? AudioClipLoadType.Streaming : beat ? AudioClipLoadType.DecompressOnLoad : AudioClipLoadType.CompressedInMemory,
                     sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate,
                     sampleRateOverride = 22050,
                     preloadAudioData = !loop,
@@ -344,16 +344,6 @@ namespace MazeRunner.EditorTools
             new GameObject("App").AddComponent<App>();
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-        }
-
-        /// <summary>Layers must start on the same sample: kept compressed in memory, never streamed.</summary>
-        static void ConfigureMusic(AudioImporter imp)
-        {
-            var s = imp.defaultSampleSettings;
-            if (s.compressionFormat == AudioCompressionFormat.Vorbis && s.loadType == AudioClipLoadType.CompressedInMemory && Mathf.Abs(s.quality - 0.5f) < 0.01f && s.sampleRateSetting == AudioSampleRateSetting.PreserveSampleRate && !imp.forceToMono) return;
-            s.compressionFormat = AudioCompressionFormat.Vorbis; s.loadType = AudioClipLoadType.CompressedInMemory; s.quality = 0.5f;
-            s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate; s.preloadAudioData = true;
-            imp.forceToMono = false; imp.defaultSampleSettings = s; imp.SaveAndReimport();
         }
 
         static void ConfigurePlayer()

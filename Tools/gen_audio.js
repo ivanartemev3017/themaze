@@ -90,11 +90,25 @@ const white = s => fill(s, noise);
 { const s = 0.8, w = svf(white(s), t => 200 + 2700 * Math.exp(-t * 5), 1.6, 'bp'); for (let i = 0; i < w.length; i++) w[i] *= env(i / R, 0.03, 0.2); save('whoosh_out', w, 0.8); }
 
 // ── the spider ────────────────────────────────────────────────────────────
-{ // Screech: rough FM voice through two throat resonances.
-  const s = 1.5; let p1 = 0, p2 = 0;
-  const x = fill(s, t => { const f = 640 + 520 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.75) - 260 * t + 38 * Math.sin(2 * Math.PI * 31 * t); p1 += 2 * Math.PI * f / R; p2 += 2 * Math.PI * (f * 1.503 + 90 * noise()) / R; const rough = 0.62 + 0.38 * Math.sin(2 * Math.PI * 57 * t + 2 * Math.sin(2 * Math.PI * 13 * t)); return Math.sin(p1 + 2.6 * Math.sin(p2)) * rough * env(t, 0.035, 0.42) + noise() * 0.25 * env(t, 0.02, 0.3); });
-  const a = svf(x, t => 1500 + 900 * Math.exp(-t * 3), 2.2, 'bp'), b = svf(x, 2900, 2.5, 'bp');
-  save('screech', reverb(drive(mix(mix(x.map(v => v * 0.35), a, 1), b, 0.8), 2.2), 0.35, 0.8), 0.95);
+{ // Chitter: mandibles, dry and close. Irregular bursts of clicks, no voice in it at all.
+  const s = 1.15, x = buf(s); let t = 0.01;
+  for (const [n, gap] of [[9, 0.021], [6, 0.034], [11, 0.018], [4, 0.055]]) {
+    for (let k = 0; k < n; k++) {
+      const f = 1250 + rnd() * 1500, d = 260 + rnd() * 160, g = (0.45 + 0.55 * rnd()) * (1 - 0.45 * k / n);
+      mix(x, fill(0.03, u => (Math.sin(2 * Math.PI * f * u) * 0.7 + Math.sin(2 * Math.PI * f * 0.43 * u) * 0.5 + noise() * 0.7) * Math.exp(-u * d)), g, t);
+      t += gap * (0.75 + 0.5 * rnd());
+    }
+    t += 0.05 + rnd() * 0.07;
+  }
+  save('chitter', reverb(svf(x, 3000, 0.8, 'lp'), 0.3, 0.74), 0.8);
+}
+{ // Bite: a dull blow, a short wet crunch, three clicks at the ear, silence.
+  const s = 1.5, x = buf(s);
+  mix(x, fill(0.5, t => Math.sin(2 * Math.PI * (62 * t - 26 * t * t)) * Math.exp(-t * 9) * Math.min(1, t * 400)), 1);
+  const c = svf(white(0.2), t => 1700 * Math.exp(-t * 11) + 260, 1.1, 'lp'); for (let i = 0; i < c.length; i++) { const t = i / R; c[i] *= Math.exp(-t * 20) * (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(2 * Math.PI * 41 * t + 3 * Math.sin(t * 90))), 3)); }
+  mix(x, c, 1.5, 0.045);
+  for (const [at, g] of [[0.46, 0.20], [0.54, 0.15], [0.71, 0.10]]) mix(x, fill(0.03, u => (Math.sin(2 * Math.PI * 1500 * u) + noise() * 0.6) * Math.exp(-u * 300)), g, at);
+  save('bite', reverb(drive(x, 1.5), 0.22, 0.7), 0.95);
 }
 { // Eight hard feet on stone. Loops.
   const s = 1.2, x = buf(s + 0.1);
@@ -141,4 +155,12 @@ for (let k = 1; k <= 4; k++) { const f = 95 + k * 13, g = svf(white(0.22), 1300 
 }
 { // Slipped through: bright rush with a rising fifth.
   const x = fill(1.0, t => (Math.sin(2 * Math.PI * 587 * t) + 0.7 * Math.sin(2 * Math.PI * 880 * Math.max(0, t - 0.09))) * env(t, 0.005, 0.22) * 0.5); const w = svf(white(1.0), t => 500 + 2800 * t, 1.4, 'bp'); save('slip', reverb(mix(x, w.map((v, i) => v * env(i / R, 0.05, 0.2)), 0.8), 0.35, 0.8), 0.8);
+}
+
+// ── the metronome ─────────────────────────────────────────────────────────
+// A block of hard wood in a stone hall. Two pitches take turns; the deep one is for slow motion.
+for (const [name, k, len, wet, dec, hall] of [['tick', 1, 0.9, 1, 1, 0.80], ['tock', 0.84, 0.9, 1, 1, 0.80], ['tick_deep', 0.40, 2.4, 1.5, 0.42, 0.90]]) {
+  const modes = [[1130, 1, 46], [1790, 0.55, 64], [2710, 0.34, 95], [4350, 0.16, 150], [236, 0.42, 34]];
+  const x = fill(len, t => modes.reduce((a, [f, g, d]) => a + g * Math.sin(2 * Math.PI * f * k * t) * Math.exp(-t * d * dec), 0) * Math.min(1, t * 2500) + noise() * Math.exp(-t * 900) * 0.5);
+  save(name, reverb(x, 0.26 * wet, hall, 0.45), 0.8);
 }

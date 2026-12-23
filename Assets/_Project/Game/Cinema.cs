@@ -298,7 +298,7 @@ namespace MazeRunner
             // …then it sees you.
             _lv.Player.ShowBody(false);
             e.Rear(stare + 0.25f);
-            Sfx.I?.Screech(0.75f); Sfx.I?.Boom();
+            Sfx.I?.Chitter(0.8f); Sfx.I?.Boom();
             _rig.Shake(0.35f); ScreenFx.I.Warp = 0.45f;
             Sfx.Vibrate();
             float from = fov;
@@ -318,7 +318,7 @@ namespace MazeRunner
                 ScreenFx.I.Card(Loc.Get("card" + who), Loc.Get("card_sub" + who));
                 float still = fov;
                 for (float t = 0; t < 1.7f; t += Flow.RealDelta) { fov = still - 1.2f * t; Shade(); _rig.SetShot(P(), 1f); yield return null; }
-                ScreenFx.I.Card(null, null); Flow.Slow = 0.22f; from = fov; Sfx.I?.Screech(0.8f);
+                ScreenFx.I.Card(null, null); Flow.Slow = 0.22f; from = fov; Sfx.I?.Chitter(0.7f);
             }
             for (float t = 0; t < stare; t += Flow.RealDelta)
             {
@@ -525,7 +525,7 @@ namespace MazeRunner
 
         IEnumerator NearShot()
         {
-            Sfx.I?.Boom(0.6f); Sfx.I?.Screech(0.5f);
+            Sfx.I?.Boom(0.6f); Sfx.I?.Chitter(0.6f);
             ScreenFx.I.Warp = 0.4f;
             _rig.Shake(0.22f);
             for (float t = 0; t < 0.95f; t += Flow.RealDelta)
@@ -591,7 +591,7 @@ namespace MazeRunner
             e.Puppet(pl.position + dir * (room + 3f), -dir, 0f); // out of the picture: we are looking out of her head
             ScreenFx.I.Bars = 1f; ScreenFx.I.Fear = 1f; ScreenFx.I.Black = 0f; ScreenFx.I.Warp = 0.8f;
             MazeLight.I.Fill = 1.1f; MazeLight.I.Focus = pl.position;
-            Sfx.I?.Screech(1f); Sfx.I?.Boom(); Sfx.Vibrate();
+            Sfx.I?.Boom(); Sfx.Vibrate();
             const float rush = 0.62f;
             for (float t = 0; t < rush; t += Flow.RealDelta)
             {
@@ -615,7 +615,7 @@ namespace MazeRunner
             var g = pl.position; g.y = 0f; var eye = g + Vector3.up * 1.4f;
             _lv.Player.ShowBody(false);
             ScreenFx.I.Bars = 1f; ScreenFx.I.Fear = 1f; ScreenFx.I.Warp = 1f;
-            Sfx.I?.Screech(1f); Sfx.Vibrate();
+            Sfx.Vibrate();
             const float leap = 0.36f;
             for (float t = 0; t < leap; t += Flow.RealDelta)
             {
@@ -631,7 +631,7 @@ namespace MazeRunner
         IEnumerator Lights(float length)
         {
             ScreenFx.I.FlashColor = new Color(0.55f, 0f, 0f); ScreenFx.I.Flash = 0.8f; ScreenFx.I.Claw(); ScreenFx.I.Warp = 1f;
-            Sfx.I?.Slam(_rig.transform.position, true); Sfx.Vibrate();
+            Sfx.I?.Bite(); Sfx.Vibrate();
             for (float t = 0; t < length; t += Flow.RealDelta) { ScreenFx.I.Black = Ease(Mathf.Clamp01((t - 0.05f) / 0.3f)); yield return null; }
             yield return Hang();
         }
@@ -670,7 +670,6 @@ namespace MazeRunner
                 yield return null;
             }
             _lv.Player.ShowBody(false);
-            Sfx.I?.Screech(1f);
             for (float t = 0; t < loom; t += Flow.RealDelta)
             {
                 float k = t / loom;
@@ -688,7 +687,7 @@ namespace MazeRunner
                 yield return null;
             }
             ScreenFx.I.FlashColor = new Color(0.55f, 0f, 0f); ScreenFx.I.Flash = 0.85f; ScreenFx.I.Claw(); ScreenFx.I.Warp = 1f;
-            Sfx.I?.Slam(eye, true); Sfx.Vibrate();
+            Sfx.I?.Bite(); Sfx.Vibrate();
             for (float t = 0; t < 0.95f; t += Flow.RealDelta)
             {
                 ScreenFx.I.Black = Ease(Mathf.Clamp01((t - 0.08f) / 0.4f)) * 0.96f;
@@ -752,7 +751,7 @@ namespace MazeRunner
                 }
                 yield return null;
             }
-            Sfx.I?.Screech(0.9f); Sfx.Vibrate();
+            Sfx.I?.Bite(); Sfx.Vibrate();
             for (float t = 0; t < 0.3f; t += Flow.RealDelta) { ScreenFx.I.Black = Mathf.Clamp01(t / 0.1f); yield return null; }
             foreach (var (tr, _) in eyes) tr.gameObject.SetActive(false);
             yield return Hang();

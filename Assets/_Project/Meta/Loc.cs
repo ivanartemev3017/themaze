@@ -40,7 +40,7 @@ namespace MazeRunner
             ["star_shards"]  = ("Collect all shards", "Собрать все осколки"),
             ["settings"]     = ("SETTINGS", "НАСТРОЙКИ"),
             ["sound"]        = ("Sound", "Звук"),
-            ["music"]        = ("Music", "Музыка"),
+            ["music"]        = ("Metronome", "Метроном и фон"),
             ["vibration"]    = ("Vibration", "Вибрация"),
             ["cinema"]       = ("Cinematic moments", "Киноэффекты"),
             ["lost_it"]      = ("You lost it. Breathe.", "Оторвался. Выдыхай."),

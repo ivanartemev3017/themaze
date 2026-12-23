@@ -45,7 +45,7 @@ namespace MazeRunner
             ScreenFx.Create(Canvas);
             gameObject.AddComponent<QualityGuard>();
             Sfx.Create(transform);
-            Music.Create(transform);
+            Metronome.Create(transform);
             Store.Create(transform);
             Store.Unlocked += () => { Toast(Loc.Get("thanks")); Refresh(); };
             Store.Failed += msg => Toast(msg);
@@ -74,7 +74,13 @@ namespace MazeRunner
         // ── world ───────────────────────────────────────────────────────────────
         void BuildWorld(LevelConfig cfg, bool showcase)
         {
-            if (World != null) Destroy(World.gameObject);
+            if (World != null)
+            {
+                // Destroy waits for the end of the frame, and until then a scene of the old world still runs and would
+                // take the camera away from the new one. Switching it off stops its coroutines at once.
+                World.gameObject.SetActive(false);
+                Destroy(World.gameObject);
+            }
             DOTween.KillAll();
             Flow.Reset();
             ScreenFx.I.Clear();
