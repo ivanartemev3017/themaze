@@ -24,21 +24,39 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 2a6139312e0ba3a4e9286ee937d1e3fa, type: 3}
+        m_Texture: {fileID: 2800000, guid: 3f1b260cac7cfd34ea23c9790507aa36, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 879f7813c574b5b4c9d9b68047cd800f, type: 3}
+    - _CapMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CapSurf:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SurfMap:
+        m_Texture: {fileID: 2800000, guid: d3e38ae9093c2b74891ab8ea5f9899ce, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BumpScale: 1
-    - _Gloss: 0.3
+    - _CapCreep: 0
+    - _CapFoot: 0
+    - _CapMetal: 0
+    - _CapSat: 1
+    - _CapScale: 1.3
+    - _CapTop: 0
+    - _Damp: 0
+    - _Depth: 0
     - _Grime: 1
-    - _Spec: 0.2
+    - _Metal: 0
+    - _Rough: 1
+    - _Sat: 1
     - _Wet: 0
     m_Colors:
-    - _BaseColor: {r: 0.14, g: 0.14, b: 0.17, a: 1}
+    - _BaseColor: {r: 0.32, g: 0.34, b: 0.44, a: 1}
+    - _CapColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

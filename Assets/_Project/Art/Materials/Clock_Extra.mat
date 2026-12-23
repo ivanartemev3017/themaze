@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Clock_Extra
+  m_Shader: {fileID: 4800000, guid: 793956dde40b5094f8f527706a09990a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: f651ce79842da6a43a3b189359c478ee, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CapMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CapSurf:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SurfMap:
+        m_Texture: {fileID: 2800000, guid: f8dbd75bf42354b4ab2ef912f1a0049c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 0.7
+    - _CapCreep: 0
+    - _CapFoot: 0
+    - _CapMetal: 0
+    - _CapSat: 1
+    - _CapScale: 1.3
+    - _CapTop: 0
+    - _Damp: 0
+    - _Depth: 0
+    - _Grime: 0.8
+    - _Metal: 0.85
+    - _Rough: 0.62
+    - _Sat: 0.55
+    - _Wet: 0
+    m_Colors:
+    - _BaseColor: {r: 2.9, g: 2.5, b: 1.7, a: 1}
+    - _CapColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

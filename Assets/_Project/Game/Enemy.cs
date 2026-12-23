@@ -44,6 +44,9 @@ namespace MazeRunner
         Transform _body, _tilt;
         Animation _anim;
         Material _skin, _halo, _eyes, _shadow;
+        const int Shells = 5;
+        readonly Material[] _hair = new Material[Shells];
+        readonly List<(Renderer r, Material[] bare, Material[] furry)> _coats = new(); bool _furry;
         Vector3 _facing = Vector3.forward;
         float _rear, _rearTarget, _rearUntil, _bob, _speed;
         bool _puppet;
@@ -89,6 +92,7 @@ namespace MazeRunner
             {
                 e._glow = MazeLight.I.AddAccent(e._body, new Vector3(0, 0.7f, 0.9f), new Color(1f, 0.1f, 0.03f), 5f, 0.5f);
                 MazeLight.I.AddLow(e._body, 0.5f, 0.85f);
+                MazeLight.I.AddBody(e._body, boss ? 0.95f : 0.72f);
             }
             e._legs = go.AddComponent<AudioSource>();
             e._legs.clip = bank.Sound("skitter"); e._legs.loop = true; e._legs.playOnAwake = false; e._legs.volume = 0f;
@@ -112,6 +116,12 @@ namespace MazeRunner
             _skin.SetColor("_Rim", theme.EnemyRim);
             if (theme.EnemyTex != null) _skin.SetTexture("_BaseMap", theme.EnemyTex);
             if (Boss) { _skin.SetColor("_BaseColor", new Color(1.5f, 1.02f, 0.42f)); _skin.SetColor("_Rim", new Color(1.5f, 0.92f, 0.26f)); } // black iron edged with gold
+            for (int i = 0; i < Shells && bank.Hair != null; i++)
+            {
+                var h = _hair[i] = new Material(bank.Hair); var c = _skin.GetColor("_BaseColor");
+                h.SetFloat("_Shell", (i + 1f) / (Shells + 1f)); h.SetTexture("_BaseMap", _skin.GetTexture("_BaseMap")); h.SetColor("_BaseColor", c); h.SetColor("_Rim", _skin.GetColor("_Rim"));
+                h.SetColor("_HairColor", new Color(c.r * 0.30f, c.g * 0.25f, c.b * 0.21f));
+            }
             if (bank.WallShadow != null) _shadow = new Material(bank.WallShadow);
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
@@ -122,6 +132,11 @@ namespace MazeRunner
                 var mats = new Material[slots + (casts ? 1 : 0)];
                 for (int i = 0; i < mats.Length; i++) mats[i] = i < slots ? _skin : _shadow;
                 r.sharedMaterials = mats;
+                if (casts && _hair[0] != null)
+                {
+                    var furry = new List<Material>(mats); furry.AddRange(_hair);
+                    _coats.Add((r, mats, furry.ToArray()));
+                }
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             }
             _anim = model.GetOrAdd<Animation>();
@@ -184,7 +199,7 @@ namespace MazeRunner
                 if (!src.name.Contains(".Eye")) continue;
                 var t = new GameObject("EyeGlow").transform;
                 t.position = src.bounds.center + _tilt.forward * 0.03f;
-                t.localScale = Vector3.one * 0.11f;
+                t.localScale = Vector3.one * 0.075f;
                 t.SetParent(src is SkinnedMeshRenderer s && s.rootBone != null ? s.rootBone : src.transform, true);
                 var q = new GameObject("Q"); q.transform.SetParent(t, false); q.transform.localPosition = Vector3.down * 0.5f;
                 q.AddComponent<MeshFilter>().sharedMesh = quad;
@@ -193,7 +208,11 @@ namespace MazeRunner
             }
         }
 
-        void OnDestroy() { if (_m != null) _m.WallChanged -= OnWallChanged; }
+        void OnDestroy()
+        {
+            if (_m != null) _m.WallChanged -= OnWallChanged;
+            foreach (var h in _hair) if (h != null) Destroy(h);
+        }
 
         public void Freeze(float seconds) => _frozen = seconds;
 
@@ -354,6 +373,10 @@ namespace MazeRunner
             }
             float b = 1f - Mathf.Exp(-6f * dt);
             if (_skin != null) _skin.SetFloat("_Freeze", Mathf.Lerp(_skin.GetFloat("_Freeze"), ice ? 1f : 0f, b));
+            foreach (var h in _hair) if (h != null) h.SetFloat("_Freeze", _skin.GetFloat("_Freeze"));
+            // Bristles are worth drawing only when the lens is near enough to count them.
+            bool furry = QualityGuard.Detail > 0.5f && (App.I.Rig.Cam.transform.position - _body.position).sqrMagnitude < 81f;
+            if (furry != _furry) { _furry = furry; foreach (var c in _coats) c.r.sharedMaterials = furry ? c.furry : c.bare; }
             _halo.SetColor("_Color", Color.Lerp(_halo.GetColor("_Color"), ice ? HaloFrozen : chase ? HaloChase : _heard && _state == State.Search ? HaloHeard : HaloIdle, b));
             float pulse = 1f + 0.25f * Mathf.Sin(Time.unscaledTime * 9f);
             float eye = ice ? 0.4f : _puppet || chase ? 6.5f * pulse : 3.2f;

@@ -14,10 +14,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MazeRunner.AssetBank
   Themes:
   - Id: stone
+    Stone:
+      Walls:
+      - {fileID: 4300000, guid: 63880096ac417914db59be3b215ed979, type: 2}
+      - {fileID: 4300000, guid: 749d260616eeb5c4b8845538c65b87cc, type: 2}
+      - {fileID: 4300000, guid: 628f464968ed1694bab6eca632c07720, type: 2}
+      WallsFar:
+      - {fileID: 4300000, guid: 0c9d62b83f8725c48b8c50e43edbfc7e, type: 2}
+      - {fileID: 4300000, guid: a1e812baba92e504dba9c00c995eeb82, type: 2}
+      - {fileID: 4300000, guid: 12f11ec898acd7c4e85f1ea158b023f1, type: 2}
+      Pillars:
+      - {fileID: 4300000, guid: 7711521d63239844295c5491d95779e5, type: 2}
+      - {fileID: 4300000, guid: ec0550e3bd398a54eaa8c55b1859439d, type: 2}
+      PillarsFar:
+      - {fileID: 4300000, guid: 157e44109faec734697e6c526f2eb1c1, type: 2}
+      - {fileID: 4300000, guid: 68d06cd57a09e8846ae75a9baaf63fa5, type: 2}
+      Rubble:
+      - {fileID: 4300000, guid: 3a5c9774993836e439bf6083ec860a07, type: 2}
+      - {fileID: 4300000, guid: 455657c771441794dae112342fc938ec, type: 2}
+      - {fileID: 4300000, guid: 3c1f6f96779276b44816ade233707ad6, type: 2}
+      - {fileID: 4300000, guid: 180ba3527290cb240a68db28cd64e983, type: 2}
     WallSide: {fileID: 2100000, guid: d0c19e2df11f31c4db22a763ac98682c, type: 2}
-    WallTop: {fileID: 2100000, guid: 56f5eaeede559f54480806455acf1984, type: 2}
     Floor: {fileID: 2100000, guid: 785c7caa9364c5041b4eb75f226891d7, type: 2}
     Ground: {fileID: 2100000, guid: 256a7faba83a31345b5174a89143ba87, type: 2}
+    Extra: {fileID: 2100000, guid: 8e1c79e332f839a4bb174f726fbfd62e, type: 2}
+    FloorScale: 0.3
+    Haze: 0.03
+    Clouds: 0.65
     Disc: {fileID: 0}
     Ambient: {r: 0.2, g: 0.22, b: 0.28, a: 1}
     AmbientSky: {r: 0.38, g: 0.43, b: 0.54, a: 1}
@@ -41,17 +64,40 @@ MonoBehaviour:
     EnemyTex: {fileID: 2800000, guid: 12d8d12db67226645af678c01335d6fd, type: 3}
     Background: {r: 0.1, g: 0.13, b: 0.19, a: 1}
   - Id: sewer
+    Stone:
+      Walls:
+      - {fileID: 4300000, guid: aa8921d5beca3184bbce419fe5c3437a, type: 2}
+      - {fileID: 4300000, guid: 92da0c203c0e87646947de4bfecef1d4, type: 2}
+      - {fileID: 4300000, guid: 11c2c9b4a4ab6e54aab9ecaf8f4da94c, type: 2}
+      WallsFar:
+      - {fileID: 4300000, guid: 788dbee7a8736fb42b7cdc589e7cce1e, type: 2}
+      - {fileID: 4300000, guid: 502f06bf84cc9374aac335c80e77020d, type: 2}
+      - {fileID: 4300000, guid: 246535f72a7229f4a97ea0671b14ef4d, type: 2}
+      Pillars:
+      - {fileID: 4300000, guid: e216c8f1b3c9e9e40960c33cf4995a57, type: 2}
+      - {fileID: 4300000, guid: 8ea67b59db56fba4c9ebf52eee9aa19a, type: 2}
+      PillarsFar:
+      - {fileID: 4300000, guid: bf7c4f21486777d4f94984914622482c, type: 2}
+      - {fileID: 4300000, guid: f9d6c519a1cc33b46bff829f49ee7789, type: 2}
+      Rubble:
+      - {fileID: 4300000, guid: 78c3020e66479ab4aa6ccd2e4bb3d7b7, type: 2}
+      - {fileID: 4300000, guid: 8bac936f5eb750940bf0c3f71f83ce7b, type: 2}
+      - {fileID: 4300000, guid: b0d6a80dc30bfa44ca488e41c7ccaffa, type: 2}
+      - {fileID: 4300000, guid: 9588d4dc13863a548909734e39c3bbb4, type: 2}
     WallSide: {fileID: 2100000, guid: 8144161ebc8f85a46968faf0cfb5a645, type: 2}
-    WallTop: {fileID: 2100000, guid: e710f789cda9823469a8794b68255c28, type: 2}
     Floor: {fileID: 2100000, guid: 4bc0597d9af55ed4b800caa46f03bb81, type: 2}
     Ground: {fileID: 2100000, guid: ca27df0424695054ba8ec7c0dca3564f, type: 2}
+    Extra: {fileID: 2100000, guid: 448feb7ee79929c488f243c43314bba9, type: 2}
+    FloorScale: 0.3
+    Haze: 0.045
+    Clouds: 0.9
     Disc: {fileID: 0}
     Ambient: {r: 0.17, g: 0.21, b: 0.22, a: 1}
-    AmbientSky: {r: 0.32, g: 0.42, b: 0.42, a: 1}
+    AmbientSky: {r: 0.38, g: 0.43, b: 0.44, a: 1}
     AmbientGround: {r: 0.18, g: 0.24, b: 0.23, a: 1}
     MoonDir: {x: -0.45, y: 0.85, z: 0.42}
-    Mist: {r: 0.52, g: 0.72, b: 0.6, a: 1}
-    MistAmount: 0.85
+    Mist: {r: 0.58, g: 0.7, b: 0.62, a: 1}
+    MistAmount: 0.6
     Fog: {r: 0.06, g: 0.11, b: 0.1, a: 1}
     Dust: {r: 0.5, g: 0.54, b: 0.5, a: 1}
     Mote: {r: 0.7, g: 1, b: 0.9, a: 1}
@@ -59,7 +105,7 @@ MonoBehaviour:
     Wind: {x: 0, y: -2.6, z: 0}
     Storm: 0
     EnemyRim: {r: 0.1, g: 0.26, b: 0.22, a: 1}
-    Moon: {r: 0.5, g: 0.82, b: 0.74, a: 1}
+    Moon: {r: 0.62, g: 0.84, b: 0.8, a: 1}
     MoonIntensity: 0.42
     Torch: {r: 1, g: 0.68, b: 0.34, a: 1}
     Exit: {r: 0.45, g: 0.82, b: 1, a: 1}
@@ -68,10 +114,33 @@ MonoBehaviour:
     EnemyTex: {fileID: 2800000, guid: 635e5ec765a1b364585d5df3dcf01d01, type: 3}
     Background: {r: 0.06, g: 0.11, b: 0.1, a: 1}
   - Id: sands
+    Stone:
+      Walls:
+      - {fileID: 4300000, guid: 5fd593aac82e222448ee1b39a30a3e7c, type: 2}
+      - {fileID: 4300000, guid: 072d52d4dd64f1c489d2a47906648763, type: 2}
+      - {fileID: 4300000, guid: 96f94a0271db4314bb2563ea4cbbe03b, type: 2}
+      WallsFar:
+      - {fileID: 4300000, guid: 7e6ccb40b53ec6b45bdd731924212a66, type: 2}
+      - {fileID: 4300000, guid: 9539589279ddf174499a36589bb47128, type: 2}
+      - {fileID: 4300000, guid: 73c2bebc7bf84be45b83a79b8a133ac6, type: 2}
+      Pillars:
+      - {fileID: 4300000, guid: e17312cc538d02e4f97b15248a0b549f, type: 2}
+      - {fileID: 4300000, guid: 4a9f90b05d1ab674c87d58d396053cc2, type: 2}
+      PillarsFar:
+      - {fileID: 4300000, guid: cc6a2adaa30e8e343a8c75718f5ae059, type: 2}
+      - {fileID: 4300000, guid: cb6604281e7b8b3479a57224fcaafbb7, type: 2}
+      Rubble:
+      - {fileID: 4300000, guid: 52946747b09cc7d4b96e6731d7aca3a9, type: 2}
+      - {fileID: 4300000, guid: a4ab692cc1eb22d47ac57ac19b3fe3e8, type: 2}
+      - {fileID: 4300000, guid: cac4f5c0914a8fa40800c5e539d20f11, type: 2}
+      - {fileID: 4300000, guid: 8e4b026584e7a144fa24497ec736cbe1, type: 2}
     WallSide: {fileID: 2100000, guid: f883d4ab7ab7f644eabdc4396a2a1605, type: 2}
-    WallTop: {fileID: 2100000, guid: b9636ef0e9bcf9441bb4313a2c4b6ed8, type: 2}
     Floor: {fileID: 2100000, guid: 811ea4847ac4fe443be68df177ef8fb0, type: 2}
     Ground: {fileID: 2100000, guid: 51cf7d0ae0baec64b819f3dead43f444, type: 2}
+    Extra: {fileID: 2100000, guid: 9e3940f098be89c4fa01e9d40fa9b68b, type: 2}
+    FloorScale: 0.28
+    Haze: 0.034
+    Clouds: 0.35
     Disc: {fileID: 0}
     Ambient: {r: 0.25, g: 0.2, b: 0.16, a: 1}
     AmbientSky: {r: 0.38, g: 0.38, b: 0.5, a: 1}
@@ -86,7 +155,7 @@ MonoBehaviour:
     Wind: {x: 4.2, y: -0.1, z: 1.1}
     Storm: 0
     EnemyRim: {r: 0.26, g: 0.17, b: 0.1, a: 1}
-    Moon: {r: 1, g: 0.78, b: 0.56, a: 1}
+    Moon: {r: 0.8, g: 0.8, b: 0.92, a: 1}
     MoonIntensity: 0.5
     Torch: {r: 1, g: 0.58, b: 0.24, a: 1}
     Exit: {r: 0.4, g: 1, b: 0.88, a: 1}
@@ -95,10 +164,27 @@ MonoBehaviour:
     EnemyTex: {fileID: 2800000, guid: 635e5ec765a1b364585d5df3dcf01d01, type: 3}
     Background: {r: 0.17, g: 0.12, b: 0.09, a: 1}
   - Id: clock
+    Stone:
+      Walls:
+      - {fileID: 4300000, guid: 20c63908a4f0f06498990c156aa54d3e, type: 2}
+      WallsFar:
+      - {fileID: 4300000, guid: 45b5d808e6e0c5e4e82e65bb06a02936, type: 2}
+      Pillars:
+      - {fileID: 4300000, guid: 47219a4288176cb4f9fd98d5b781a79d, type: 2}
+      PillarsFar:
+      - {fileID: 4300000, guid: ab56056c5981ec049880210d4b027f7a, type: 2}
+      Rubble:
+      - {fileID: 4300000, guid: a05e1ed855238804e845ab9a544e2fa1, type: 2}
+      - {fileID: 4300000, guid: 05505dd9a27f4d74b9f138382c088722, type: 2}
+      - {fileID: 4300000, guid: 002a3618a43de604fbd8d335b3ec1bcd, type: 2}
+      - {fileID: 4300000, guid: a9da3b2a135f3a14482dc20e579481f4, type: 2}
     WallSide: {fileID: 2100000, guid: 6126dcf4b05729f45903fa5200137b7f, type: 2}
-    WallTop: {fileID: 2100000, guid: ac76a7ab03d80124fbb0365b3415fa2c, type: 2}
     Floor: {fileID: 2100000, guid: 8ccf3963fa1d8f140b55685688fc9964, type: 2}
     Ground: {fileID: 2100000, guid: df3ebab505af10c419e4c51ac61b88e3, type: 2}
+    Extra: {fileID: 2100000, guid: 673aeaba370bd90469d7982439a23b0f, type: 2}
+    FloorScale: 0.3
+    Haze: 0.034
+    Clouds: 0.7
     Disc: {fileID: 2100000, guid: 63abe8f8e62626f4aa20af59f3c24b67, type: 2}
     Ambient: {r: 0.21, g: 0.2, b: 0.24, a: 1}
     AmbientSky: {r: 0.44, g: 0.44, b: 0.54, a: 1}
@@ -138,8 +224,13 @@ MonoBehaviour:
   PlayerMat: {fileID: 2100000, guid: 8445eca89722025468a18d933b6b450e, type: 2}
   Glow: {fileID: 2100000, guid: 4c6e9afa0cc8d134c9a5f6ce631a3359, type: 2}
   Leaf: {fileID: 2100000, guid: 208ee09430daaa64cae5beb3d3408d8d, type: 2}
+  Gravel: {fileID: 2100000, guid: 50f5c2f13b3afb747a76001ada04d549, type: 2}
   Puff: {fileID: 2100000, guid: 3318be4826646e746b6a10e0f9ffbecd, type: 2}
   WallShadow: {fileID: 2100000, guid: ad753dd353f4cc743b1a3ffc832b7558, type: 2}
+  Hair: {fileID: 2100000, guid: 85a06248a7494c94eba39c9a3fb2bbd5, type: 2}
+  Flame: {fileID: 2100000, guid: c64c2d925a608dc45aca5234c8e2c711, type: 2}
+  Sky: {fileID: 2100000, guid: 3c81ad2f45d7dec4cacb8cffad9c39a6, type: 2}
+  Wood: {fileID: 2100000, guid: 412ccad5872475a4fba6ca8106658855, type: 2}
   Profile: {fileID: 11400000, guid: fe0d6396fe10df140ba351377544697f, type: 2}
   Ambience: {fileID: 8300000, guid: b3bf537746adeea4d8022dfa14a36e18, type: 3}
   Shift: {fileID: 8300000, guid: e98c5f6f114afe440bc4ee28a71223c5, type: 3}

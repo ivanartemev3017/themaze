@@ -29,6 +29,8 @@ namespace MazeRunner
         public float Night = 0f;          // 0 = normal, 1 = moon gone
         public float FogDensity = 0f;     // set by the camera when it drops to eye level
         public bool HasTorch;
+        /// <summary>The runner: throws a real shadow. Null while we look out of their eyes.</summary>
+        public Transform Runner; public bool RunnerSeen = true;
         /// <summary>Extra ambient while the camera is at eye level: what reads from above is too dark from inside.</summary>
         public float Fill;
         /// <summary>Where the small lights matter when the camera is away from the runner.</summary>
@@ -41,6 +43,7 @@ namespace MazeRunner
         static readonly Vector2[] Dirs = MakeDirs();
         readonly List<Accent> _accents = new();
         readonly List<LowOccluder> _low = new();
+        readonly List<(Transform t, float r)> _bodies = new(); readonly Vector4[] _bp = new Vector4[4];
         readonly Vector4[] _lp = new Vector4[6], _lc = new Vector4[6];
         bool _wallsDirty = true;
 
@@ -126,6 +129,9 @@ namespace MazeRunner
             return a;
         }
 
+        /// <summary>Something alive: darkens the ground it stands on.</summary>
+        public void AddBody(Transform at, float radius) => _bodies.Add((at, radius));
+
         public void AddLow(Transform at, float radius, float height) => _low.Add(new LowOccluder { At = at, Radius = radius, Height = height });
 
         /// <summary>A ring of heaving stone that runs outwards through floor and walls.</summary>
@@ -163,10 +169,10 @@ namespace MazeRunner
             float moonK = (1f - Night) * _t.MoonIntensity;
             var dir = _t.MoonDir.normalized;
             Shader.SetGlobalVector("_MR_MoonDir", dir);
-            var moon = Lin(_t.Moon) * moonK + new Vector4(0.75f, 0.85f, 1.1f) * _flash;
+            var moon = Lin(_t.Moon) * (moonK * 1.35f) + new Vector4(0.75f, 0.85f, 1.1f) * _flash;
             Shader.SetGlobalVector("_MR_MoonCol", moon);
-            Shader.SetGlobalVector("_MR_AmbSky", Lin(_t.AmbientSky) * (Mathf.Lerp(1f, 0.12f, Night) * (1f + Fill)) + new Vector4(0.10f, 0.12f, 0.17f) * _flash);
-            Shader.SetGlobalVector("_MR_AmbGround", Lin(_t.AmbientGround) * (Mathf.Lerp(1f, 0.12f, Night) * (1f + Fill)));
+            Shader.SetGlobalVector("_MR_AmbSky", Lin(_t.AmbientSky) * (Mathf.Lerp(1.7f + Fill, 0.2f * (1f + Fill), Night)) + new Vector4(0.10f, 0.12f, 0.17f) * _flash);
+            Shader.SetGlobalVector("_MR_AmbGround", Lin(_t.AmbientGround) * (Mathf.Lerp(1.7f + Fill, 0.2f * (1f + Fill), Night)));
             var mist = Lin(_t.Mist); mist.w = _t.MistAmount;
             Shader.SetGlobalVector("_MR_Mist", mist);
             var fog = Lin(_t.Fog); fog.w = FogDensity;
@@ -174,8 +180,10 @@ namespace MazeRunner
 
             float p = HasTorch ? TorchPower : 0f;
             Shader.SetGlobalVector("_MR_Torch", new Vector4(TorchPos.x, TorchPos.y, TorchPos.z, TorchRange));
-            Shader.SetGlobalVector("_MR_TorchCol", Lin(TorchColor) * (5.4f * p));
+            Shader.SetGlobalVector("_MR_TorchCol", Lin(TorchColor) * (4.6f * p));
 
+            Shader.SetGlobalFloat("_MR_Haze", _t.Haze * 0.5f); Shader.SetGlobalFloat("_MR_Detail", QualityGuard.Detail);
+            UploadBodies();
             UploadAccents();
             if (_wallsDirty) UploadWalls();
             UploadOcclusion();
@@ -196,6 +204,17 @@ namespace MazeRunner
             if (_flashT < 0.09f) f = 1f; else if (_flashT < 0.15f) f = 0.15f; else if (_flashT < 0.8f) f = 0.85f * Mathf.Exp(-(_flashT - 0.15f) * 6f);
             _flash = f * 1.5f;
             if (!_thundered && _flashT > 0.55f) { _thundered = true; Sfx.I?.Thunder(); }
+        }
+
+        void UploadBodies()
+        {
+            for (int i = 0; i < _bp.Length; i++) _bp[i] = new Vector4(0f, -99f, 0f, 0f);
+            Vector3 c = Focus ?? (HasTorch ? TorchPos : _v.Center);
+            if (Runner != null && RunnerSeen) { var p = Runner.position; _bp[0] = new Vector4(p.x, p.y, p.z, 0.40f); }
+            _bodies.RemoveAll(b => b.t == null);
+            _bodies.Sort((a, b) => (a.t.position - c).sqrMagnitude.CompareTo((b.t.position - c).sqrMagnitude));
+            for (int i = 0; i < 3 && i < _bodies.Count; i++) { var p = _bodies[i].t.position; _bp[i + 1] = new Vector4(p.x, p.y, p.z, _bodies[i].r); }
+            Shader.SetGlobalVectorArray("_MR_Body", _bp);
         }
 
         void UploadAccents()

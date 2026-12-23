@@ -71,14 +71,19 @@ namespace MazeRunner
         static Sprite EdgeSprite() => Make(128, 64, (x, y) => Mathf.Pow(Mathf.Clamp01(Mathf.Sqrt(x * x * x * x + y * y * y * y) - 0.28f), 1.7f) * 1.15f);
 
         /// <summary>Three ragged diagonal slashes.</summary>
-        static Sprite ClawSprite() => Make(256, 128, (x, y) =>
+        static Sprite ClawSprite() => Make(512, 256, (x, y) =>
         {
             float a = 0f;
             for (int i = 0; i < 4; i++)
             {
-                float c = (i - 1.5f) * 0.30f, along = y * 0.95f + 0.05f * i, off = x - (c - along * 0.34f + 0.05f * Mathf.Sin(along * 5f + i));
-                float w = 0.055f * Mathf.Clamp01(1f - along * along * 1.15f) * (0.75f + 0.25f * Mathf.Sin(along * 31f + i * 2f));
-                a = Mathf.Max(a, Mathf.Clamp01((w - Mathf.Abs(off)) * 60f));
+                // A deep cut that starts wide and runs out thin, with torn edges and a finer scratch beside it.
+                float len = 0.92f - 0.10f * Mathf.Abs(i - 1.4f), t = (0.9f - y) / (1.8f * len); if (t < 0f || t > 1f) continue;
+                float mid = (i - 1.5f) * 0.27f + (0.5f - t) * -0.62f + 0.05f * Mathf.Sin(t * 2.6f + i * 0.7f), off = x - mid;
+                float tear = Mathf.PerlinNoise(t * 26f + i * 9f, off > 0f ? 3f : 7f) - 0.5f;
+                float w = 0.030f * Mathf.Pow(Mathf.Clamp01(t * 9f), 0.6f) * Mathf.Pow(1f - t, 0.7f) + tear * 0.016f * (1f - t);
+                a = Mathf.Max(a, Mathf.Clamp01((w - Mathf.Abs(off)) * 170f));
+                float fine = 0.004f * Mathf.Clamp01(Mathf.PerlinNoise(t * 7f, i * 5f) * 3f - 1.1f);
+                a = Mathf.Max(a, Mathf.Clamp01((fine - Mathf.Abs(off - 0.052f - tear * 0.006f)) * 400f) * 0.8f);
             }
             return a;
         });

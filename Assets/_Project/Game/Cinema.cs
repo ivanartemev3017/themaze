@@ -250,7 +250,14 @@ namespace MazeRunner
             var face = _lv.Player.transform.position - spot;
             float fov = 62f;
             Vector3 aim = Vector3.Lerp(e.HeadPos, spot + Vector3.up * 0.8f, 0.6f);
-            CamPose P() => CamPose.LookAt(Eye + (aim - Eye).normalized * 0.32f, aim, fov);
+            // Leans out from behind a corner instead of staring at the stones in front of the nose.
+            Vector3 lean = Vector3.zero;
+            CamPose P()
+            {
+                if (LeanOut(Eye, aim, out var want)) lean = Vector3.Lerp(lean, want, 1f - Mathf.Exp(-7f * Flow.RealDelta));
+                var eye = Eye + lean;
+                return CamPose.LookAt(eye + (aim - eye).normalized * 0.32f, aim, fov);
+            }
             // The world narrows down to one thing.
             float Close() => Mathf.Clamp(2f * Mathf.Atan(1.25f / Mathf.Max(3f, Vector3.Distance(Eye, aim))) * Mathf.Rad2Deg, 12f, 44f);
 
@@ -393,6 +400,23 @@ namespace MazeRunner
                 var pos = c + n * (side * (0.8f + Mathf.Min(room - 0.45f, 2.6f))) + along * 0.8f + Vector3.up * 0.5f;
                 pose = CamPose.LookAt(pos, c + Vector3.up * 0.55f - along * 0.2f, 64f);
                 return true;
+            }
+            return false;
+        }
+
+        /// <summary>The smallest step aside from which nothing stands between the lens and the target.</summary>
+        static bool LeanOut(Vector3 eye, Vector3 at, out Vector3 lean)
+        {
+            lean = Vector3.zero;
+            var to = at - eye; to.y = 0f; if (to.sqrMagnitude < 1f) return false;
+            var side = Vector3.Cross(Vector3.up, to.normalized);
+            for (int i = 0; i <= 8; i++)
+            {
+                float s = (i + 1) / 2 * 0.3f * (i % 2 == 0 ? 1f : -1f);
+                if (i > 0 && Clear(eye, side * Mathf.Sign(s), Mathf.Abs(s) + 0.1f) < Mathf.Abs(s)) continue;
+                var p = eye + side * s; var d = at - p; float far = d.magnitude - 1f;
+                if (far > 0f && Physics.SphereCast(p, 0.32f, d.normalized, out _, far, ~0, QueryTriggerInteraction.Ignore)) continue;
+                lean = side * s; return true;
             }
             return false;
         }

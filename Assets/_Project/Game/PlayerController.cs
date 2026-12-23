@@ -86,7 +86,7 @@ namespace MazeRunner
             var rr = ring.AddComponent<MeshRenderer>();
             var rm = new Material(AssetBank.I.Glow);
             rm.SetFloat("_Shape", 0);
-            rm.SetColor("_Color", new Color(light.r, light.g, light.b, 0.28f));
+            rm.SetColor("_Color", new Color(light.r, light.g, light.b, 0.10f));
             rr.sharedMaterial = rm;
             rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
@@ -196,6 +196,7 @@ namespace MazeRunner
             if (_bodyShown == on || _body == null) return;
             _bodyShown = on;
             foreach (var r in _body) if (r != null) r.enabled = on;
+            if (MazeLight.I != null) MazeLight.I.RunnerSeen = on;
         }
 
         Vector2 _stick; float _stickYaw; bool _stickHeld;

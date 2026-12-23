@@ -97,7 +97,7 @@ namespace MazeRunner
         {
             // Keep roughly the same visible maze area on tall and wide screens.
             float aspect = Mathf.Max(1f, Cam.aspect);
-            return Mathf.Lerp(24f, 20.5f, Mathf.InverseLerp(1.5f, 2.3f, aspect));
+            return Mathf.Lerp(22.6f, 19.2f, Mathf.InverseLerp(1.5f, 2.3f, aspect));
         }
 
         public void Follow(PlayerController player)

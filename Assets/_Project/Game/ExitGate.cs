@@ -13,7 +13,6 @@ namespace MazeRunner
         Transform _bars;
         BoxCollider _barsCol;
         Material _beamMat, _haloMat;
-        Light _light;
         MazeLight.Accent _accent;
         Color _openColor, _lockedColor = new(1f, 0.55f, 0.15f);
 
@@ -35,7 +34,7 @@ namespace MazeRunner
             float gap = MazeView.Cell - MazeView.PillarT;
             g._bars = new GameObject("Bars").transform;
             g._bars.SetParent(go.transform, false);
-            var kit = new MeshKit { SideUV = 1f, TopUV = 1f };
+            var kit = new MeshKit { SideUV = 1f, TopUV = 1f, Block = true };
             int n = 7;
             for (int i = 0; i < n; i++)
             {
@@ -49,9 +48,9 @@ namespace MazeRunner
             g._barsCol.size = new Vector3(gap, MazeView.WallH, 0.3f);
 
             // Lintel above the opening.
-            var lintel = new MeshKit();
+            var lintel = new MeshKit { SideUV = 0.36f, Block = true };
             lintel.Box(new Vector3(-MazeView.Cell * 0.5f - 0.2f, MazeView.WallH + 0.35f, -0.5f), new Vector3(MazeView.Cell * 0.5f + 0.2f, MazeView.WallH + 0.85f, 0.5f));
-            MeshKit.Spawn("Lintel", go.transform, lintel.Build("Lintel"), theme.WallSide, theme.WallTop);
+            MeshKit.Spawn("Lintel", go.transform, lintel.Build("Lintel"), theme.WallSide, theme.WallSide);
 
             // Beam: two crossed upright quads, additive.
             g._beamMat = new Material(bank.Glow);
@@ -79,11 +78,6 @@ namespace MazeRunner
             hr.sharedMaterial = g._haloMat;
             hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            g._light = new GameObject("GateLight").AddComponent<Light>();
-            g._light.transform.SetParent(go.transform, false);
-            g._light.transform.localPosition = new Vector3(0, 2.5f, 1.5f);
-            g._light.range = 10f; g._light.intensity = 6f; g._light.shadows = LightShadows.None;
-
             if (MazeLight.I != null) g._accent = MazeLight.I.AddAccent(go.transform, new Vector3(0, 1.6f, -1.1f), theme.Exit, 11f, 2.2f);
             g.SetOpen(!locked, instant: true);
             return g;
@@ -95,7 +89,6 @@ namespace MazeRunner
             var c = open ? _openColor : _lockedColor;
             _beamMat.SetColor("_Color", new Color(c.r, c.g, c.b, open ? 0.9f : 0.35f));
             _haloMat.SetColor("_Color", new Color(c.r, c.g, c.b, open ? 1.1f : 0.5f));
-            _light.color = c;
             if (_accent != null) { _accent.Color = c; _accent.Power = open ? 2.2f : 1.1f; }
             if (!instant && open)
             {
@@ -107,12 +100,6 @@ namespace MazeRunner
             DOTween.Kill(_bars);
             if (instant) _bars.localPosition = new Vector3(0, y, 0);
             else _bars.DOLocalMoveY(y, 1.1f).SetEase(Ease.InOutCubic).SetTarget(_bars);
-        }
-
-        void Update()
-        {
-            float p = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.4f);
-            _light.intensity = 6f * p;
         }
 
         void OnDestroy() { if (_bars != null) DOTween.Kill(_bars); }

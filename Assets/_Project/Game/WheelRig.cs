@@ -31,7 +31,7 @@ namespace MazeRunner
 
         float Sign => Wheel.Clockwise ? 1f : -1f;
 
-        public static WheelRig Spawn(Transform parent, MazeData m, Wheel w, ThemeAssets theme)
+        public static WheelRig Spawn(Transform parent, MazeData m, Wheel w, ThemeAssets theme, StoneField stones)
         {
             var go = new GameObject($"Wheel {w.Center}");
             go.transform.SetParent(parent, false);
@@ -40,23 +40,19 @@ namespace MazeRunner
             go.transform.localPosition = r._centre;
             var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
 
-            var kit = new MeshKit { Block = true };
             foreach (var e in w.Inner)
             {
                 if (!m.HasWall(e)) continue;
                 var (min, max) = MazeView.WallBounds(e); var c = MazeView.EdgeCenter(e) - r._centre;
-                kit.Pivot = new Vector2(c.x, c.z);
-                kit.Box(min - r._centre, max - r._centre, 0.09f);
+                stones.Wall(go.transform, c, e.Vertical, theme, e.I, e.J);
                 r.Solid(go, (min + max) * 0.5f - r._centre, max - min);
             }
             for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2)
             {
-                var p = new Vector3(i, 0, j) * (MazeView.Cell * 0.5f); float h = MazeView.PillarT * 0.5f;
-                kit.Pivot = new Vector2(p.x, p.z);
-                kit.Box(p - new Vector3(h, 0, h), p + new Vector3(h, MazeView.PillarH, h), 0.12f);
+                var p = new Vector3(i, 0, j) * (MazeView.Cell * 0.5f); 
+                stones.Pillar(go.transform, p, theme, w.Center.x * 2 + i, w.Center.y * 2 + j);
                 r.Solid(go, p + Vector3.up * MazeView.PillarH * 0.5f, new Vector3(MazeView.PillarT, MazeView.PillarH, MazeView.PillarT));
             }
-            MeshKit.Spawn("Walls", go.transform, kit.Build("WheelWalls"), theme.WallSide, theme.WallTop);
 
             var disc = new MeshKit { TopUV = 0.22f, SideUV = 0.5f };
             disc.Disc(Radius, DiscY, 48, 6);

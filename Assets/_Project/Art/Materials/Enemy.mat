@@ -103,11 +103,15 @@ Material:
     - _Glossiness: 0
     - _GlossyReflections: 0
     - _Lift: 0
+    - _Metal: 0
     - _Metallic: 0.1
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
+    - _Rough: 0.42
+    - _RoughTex: 0.4
+    - _Skin: 0.55
     - _Smoothness: 0.55
     - _SmoothnessTextureChannel: 0
     - _Spec: 0.4

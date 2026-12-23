@@ -37,7 +37,7 @@ Shader "MazeRunner/Puff"
                 o.nuv = v.uv * 0.55 + ws.xz * 0.05 + float2(0, -_Time.y * 0.08);
                 o.ws = ws;
                 float3 td = _MR_Torch.xyz - ws;
-                half3 l = _MR_AmbSky.rgb * 1.5 + _MR_MoonCol.rgb * 0.6 + _MR_TorchCol.rgb * MR_Falloff(dot(td, td), _MR_Torch.w) * 0.55 + MR_Accents(ws, normalize(half3(0, 1, 0)));
+                half3 l = _MR_AmbSky.rgb * 1.5 + _MR_MoonCol.rgb * 0.6 + _MR_TorchCol.rgb * MR_Falloff(dot(td, td), _MR_Torch.w) * 0.55 + MR_AccentsAt(ws);
                 o.col = v.col * _Color;
                 o.col.rgb *= lerp((half3)1, l, _Lit);
                 return o;

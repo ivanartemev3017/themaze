@@ -112,6 +112,8 @@ namespace MazeRunner
             m.SetNormals(_n);
             m.SetUVs(0, _uv);
             m.SetUVs(1, _pivot);
+            var plain = new Color32[_v.Count]; for (int i = 0; i < plain.Length; i++) plain[i] = new Color32(0, 255, 0, 255); // no growth, no shade
+            m.colors32 = plain;
             m.subMeshCount = 2;
             m.SetTriangles(_side, 0);
             m.SetTriangles(_top, 1);

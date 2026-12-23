@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MazeRunner
 {
     /// <summary>
-    /// Renders a <see cref="MazeData"/>. Fixed walls are merged into a few chunk meshes;
+    /// Renders a <see cref="MazeData"/>. Fixed walls and pillars are sculpted pieces (<see cref="StoneField"/>);
     /// every shiftable edge gets its own <see cref="WallSlab"/> that rises out of / sinks into the floor.
     /// </summary>
     public sealed class MazeView : MonoBehaviour
@@ -16,8 +16,6 @@ namespace MazeRunner
         public const float PillarT = 0.95f;
         public const float PillarH = WallH + 0.18f;
         public const int Chunk = 6;
-        const float Foot = 0.35f;    // walls reach below the floor so the shock ring never opens a gap
-        const float Bevel = 0.09f;
 
         public MazeData Maze { get; private set; }
         readonly Dictionary<Edge, WallSlab> _slabs = new();
@@ -27,6 +25,7 @@ namespace MazeRunner
         ThemeAssets _theme;
         Material _warnClose, _warnOpen;
         Mesh _stripMesh;
+        public StoneField Stones { get; private set; }
 
         public static Vector3 CellCenter(Vector2Int c) => new((c.x + 0.5f) * Cell, 0f, (c.y + 0.5f) * Cell);
 
@@ -48,10 +47,12 @@ namespace MazeRunner
             _warnOpen = new Material(bank.Glow);  _warnOpen.SetColor("_Color", new Color(0.2f, 0.75f, 1f, 1.4f));  _warnOpen.SetFloat("_Shape", 1); _warnOpen.SetFloat("_Softness", 1.1f);
             _stripMesh = MeshKit.FlatQuad(Cell + 0.6f, 2.6f);
 
+            Stones = new GameObject("Stones").AddComponent<StoneField>();
+            Stones.transform.SetParent(transform, false);
             BuildFloor();
             BuildFixedWalls();
             BuildSlabs();
-            foreach (var w in maze.Wheels) _wheels.Add(WheelRig.Spawn(transform, maze, w, theme));
+            foreach (var w in maze.Wheels) _wheels.Add(WheelRig.Spawn(transform, maze, w, theme, Stones));
             Decor.Build(transform, maze, theme);
             maze.WallChanged += OnWallChanged;
         }
@@ -68,7 +69,7 @@ namespace MazeRunner
             for (int cx = 0; cx < Maze.W; cx += Chunk)
             for (int cy = 0; cy < Maze.H; cy += Chunk)
             {
-                var kit = new MeshKit { TopUV = 0.25f };
+                var kit = new MeshKit { TopUV = _theme.FloorScale };
                 int x1 = Mathf.Min(cx + Chunk, Maze.W), y1 = Mathf.Min(cy + Chunk, Maze.H);
                 if (Maze.Wheels.Count == 0) kit.Floor(cx * Cell, cy * Cell, x1 * Cell, y1 * Cell, 0f, 1f);
                 else
@@ -118,41 +119,26 @@ namespace MazeRunner
             var colliders = new GameObject("WallColliders");
             colliders.transform.SetParent(transform, false);
 
-            for (int cx = 0; cx < Maze.W; cx += Chunk)
-            for (int cy = 0; cy < Maze.H; cy += Chunk)
+            for (int i = 0; i <= Maze.W; i++)
+            for (int j = 0; j <= Maze.H; j++)
             {
-                var kit = new MeshKit();
-                int x1 = Mathf.Min(cx + Chunk, Maze.W), y1 = Mathf.Min(cy + Chunk, Maze.H);
-                bool lastX = x1 == Maze.W, lastY = y1 == Maze.H;
-
-                for (int i = cx; i <= (lastX ? x1 : x1 - 1); i++)
-                for (int j = cy; j <= (lastY ? y1 : y1 - 1); j++)
+                // The pillar at grid vertex (i, j) and the two edges it owns.
+                if (!OnWheel(i, j))
                 {
-                    // Pillar at grid vertex (i, j).
-                    if (OnWheel(i, j)) { AddFixedWall(kit, colliders, new Edge(true, i, j)); AddFixedWall(kit, colliders, new Edge(false, i, j)); continue; }
                     var p = new Vector3(i * Cell, 0, j * Cell);
-                    float pt = PillarT * 0.5f;
-                    kit.Block = true; kit.Pivot = new Vector2(p.x, p.z);
-                    kit.Box(p + new Vector3(-pt, -Foot, -pt), p + new Vector3(pt, PillarH, pt), 0.12f);
+                    Stones.Pillar(Stones.transform, p, _theme, i, j);
                     AddCollider(colliders, p + new Vector3(0, PillarH * 0.5f, 0), new Vector3(PillarT, PillarH, PillarT));
-
-                    // Vertical edge (i, j) and horizontal edge (i, j) owned by this vertex.
-                    if (j < Maze.H) AddFixedWall(kit, colliders, new Edge(true, i, j));
-                    if (i < Maze.W) AddFixedWall(kit, colliders, new Edge(false, i, j));
                 }
-
-                if (!kit.Empty)
-                    MeshKit.Spawn($"Walls {cx},{cy}", transform, kit.Build("Walls"), _theme.WallSide, _theme.WallTop).isStatic = true;
+                if (j < Maze.H) AddFixedWall(colliders, new Edge(true, i, j));
+                if (i < Maze.W) AddFixedWall(colliders, new Edge(false, i, j));
             }
         }
 
-        void AddFixedWall(MeshKit kit, GameObject colliders, Edge e)
+        void AddFixedWall(GameObject colliders, Edge e)
         {
             if (Maze.IsShiftable(e) || !Maze.HasWall(e) || Maze.WheelOf(e) != null) return;
             var (min, max) = WallBounds(e);
-            var c = EdgeCenter(e);
-            kit.Block = true; kit.Pivot = new Vector2(c.x, c.z);
-            kit.Box(min - Vector3.up * Foot, max, Bevel);
+            Stones.Wall(Stones.transform, EdgeCenter(e), e.Vertical, _theme, e.I, e.J);
             AddCollider(colliders, (min + max) * 0.5f, max - min);
         }
 
@@ -176,27 +162,17 @@ namespace MazeRunner
         {
             var root = new GameObject("Slabs").transform;
             root.SetParent(transform, false);
-            Mesh vMesh = SlabMesh(true), hMesh = SlabMesh(false);
-
             Maze.ForEachEdge(e =>
             {
                 if (!Maze.IsShiftable(e)) return;
-                var go = MeshKit.Spawn($"Slab {e}", root, e.Vertical ? vMesh : hMesh, _theme.WallSide, _theme.WallTop);
+                var go = new GameObject($"Slab {e}");
+                go.transform.SetParent(root, false);
                 go.transform.localPosition = EdgeCenter(e);
+                Stones.Wall(go.transform, Vector3.zero, e.Vertical, _theme, e.I, e.J);
                 var slab = go.AddComponent<WallSlab>();
                 slab.Init(e, Maze.HasWall(e));
                 _slabs[e] = slab;
             });
-        }
-
-        static Mesh SlabMesh(bool vertical)
-        {
-            var (min, max) = WallBounds(new Edge(vertical, 0, 0));
-            var c = EdgeCenter(new Edge(vertical, 0, 0));
-            // Pivot (0,0) in object space: the shader moves the whole slab as one block.
-            var kit = new MeshKit { Block = true };
-            kit.Box(min - c - Vector3.up * Foot, max - c, Bevel);
-            return kit.Build(vertical ? "SlabV" : "SlabH");
         }
 
         /// <summary>How far a wall stands out of the floor right now, 0..1 — what light and shadow see.</summary>

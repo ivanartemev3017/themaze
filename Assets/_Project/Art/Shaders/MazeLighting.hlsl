@@ -24,9 +24,13 @@ float4 _MR_Shock;       // x, z, ring radius, amplitude
 float4 _MR_Rise;        // x, z, front radius, front width (the maze growing out of the ground)
 float4 _MR_Fog;         // rgb, density
 float4 _MR_Mist;        // rgb, amount
+float  _MR_Haze;        // how thick the air is
 float4 _MR_LPos[MR_LIGHTS];  // xyz, range
 float4 _MR_LCol[MR_LIGHTS];  // rgb
 float  _MR_LCount;
+#define MR_BODIES 4
+float4 _MR_Body[MR_BODIES];  // xyz foot point, w radius; 0 is the runner
+float  _MR_Detail;           // 1 = everything, 0 = what a slow phone can afford
 
 TEXTURE2D(_MR_Walls);  SAMPLER(sampler_MR_Walls);   // west, east, south, north raised 0..1
 TEXTURE2D(_MR_Occ);    SAMPLER(sampler_MR_Occ);     // wall distance, low occluder distance, its height
@@ -118,44 +122,114 @@ half MR_Falloff(float d2, float range)
     return k * k / (0.95 + 0.075 * d2);
 }
 
-struct MR_Surface { float3 pos; half3 n; float3 geoN; half3 view; half3 albedo; half gloss; half spec; half ao; };
-
-half3 MR_Spec(MR_Surface s, half3 l, half3 col)
+// ---- bodies ------------------------------------------------------------------
+// Everyone alive presses the light out of the ground under them; the runner also throws a real shadow.
+half MR_BodyAO(float3 p, half3 n)
 {
-    half3 h = normalize(l + s.view);
-    return col * (pow(saturate(dot(s.n, h)), 8.0 + 220.0 * s.gloss * s.gloss) * s.spec * (0.4 + 5.0 * s.gloss));
+    half ao = 1;
+    for (int i = 0; i < MR_BODIES; i++)
+    {
+        float r = _MR_Body[i].w;
+        float3 d = _MR_Body[i].xyz + float3(0, r * 0.9, 0) - p;
+        float d2 = dot(d, d) + 1e-3;
+        ao *= 1 - saturate(dot(n, d * rsqrt(d2)) * 0.6 + 0.4) * saturate(r * r / d2) * 0.8;
+    }
+    return ao;
 }
 
-half3 MR_Accents(float3 pos, half3 n)
+// Shadow of the runner: a capsule between the ray and the light (Inigo Quilez).
+half MR_RunnerShadow(float3 ro, float3 rd, float k, float reach)
+{
+    float r = _MR_Body[0].w; if (r <= 0.01) return 1;
+    float3 a = _MR_Body[0].xyz + float3(0, r, 0), ba = float3(0, 1.35, 0), oa = ro - a;
+    float oad = dot(oa, rd), dba = dot(rd, ba), baba = dot(ba, ba), oaba = dot(oa, ba);
+    float2 th = float2(-oad * baba + dba * oaba, oaba - oad * dba) / max(1e-4, baba - dba * dba);
+    th.x = clamp(th.x, 1e-3, reach); th.y = saturate(th.y);
+    float d = length(a + ba * th.y - ro - rd * th.x) - r * 0.8;
+    half s = saturate(k * d / th.x + 0.5);
+    return s * s * (3 - 2 * s);
+}
+
+// ---- surface -----------------------------------------------------------------
+struct MR_Surface { float3 pos; half3 n; float3 geoN; half3 view; half3 albedo; half rough; half metal; half ao; half soft; };  // soft: how much the fire is held back at arm's length
+
+// GGX in the form mobile chips like (no divisions by tiny numbers, no overflow in half).
+half3 MR_Spec(half3 n, half3 v, half3 l, half rough, half3 f0)
+{
+    float3 h = normalize(float3(l) + float3(v));
+    float nh = saturate(dot(n, h)); half lh = saturate(dot(l, h));
+    float a = max(0.045, rough * rough), a2 = a * a;
+    float d = nh * nh * (a2 - 1) + 1.0001;
+    half spec = a2 / (max(0.1, lh * lh) * (a * 4 + 2) * d * d);
+    return min(spec, 24) * f0;
+}
+
+// What a glossy stone mirrors here: the sky above, wet darkness below, the moon behind the clouds.
+half3 MR_Mirror(half3 r, half rough)
+{
+    half up = smoothstep(-0.25 - rough * 0.5, 0.35 + rough, r.y);
+    half3 c = lerp(_MR_AmbGround.rgb * 0.6, _MR_AmbSky.rgb * 1.25, up);
+    half m = saturate(dot(r, _MR_MoonDir.xyz)); m *= m; m *= m;
+    return c + _MR_MoonCol.rgb * (m * m * 0.5 + m * 0.12) * (1 - rough * 0.6);
+}
+
+// Dust and smoke: no surface, only light passing through.
+half3 MR_AccentsAt(float3 pos)
+{
+    half3 sum = 0;
+    int count = (int)_MR_LCount;
+    for (int i = 0; i < count; i++) { float3 d = _MR_LPos[i].xyz - pos; sum += _MR_LCol[i].rgb * MR_Falloff(dot(d, d), _MR_LPos[i].w); }
+    return sum * 0.7;
+}
+
+half3 MR_Accents(MR_Surface s, half3 diff, half3 f0)
 {
     half3 sum = 0;
     int count = (int)_MR_LCount;
     for (int i = 0; i < count; i++)
     {
-        float3 d = _MR_LPos[i].xyz - pos;
+        float3 d = _MR_LPos[i].xyz - s.pos;
         float d2 = dot(d, d);
-        sum += _MR_LCol[i].rgb * (saturate(dot(n, d * rsqrt(d2 + 1e-4)) * 0.8 + 0.2) * MR_Falloff(d2, _MR_LPos[i].w));
+        half3 l = d * rsqrt(d2 + 1e-4);
+        half3 c = _MR_LCol[i].rgb * MR_Falloff(d2, _MR_LPos[i].w);
+        half nl = dot(s.n, l);
+        sum += c * (diff * saturate(nl * 0.8 + 0.2) + MR_Spec(s.n, s.view, l, max(s.rough, 0.25), f0) * saturate(nl));
     }
     return sum;
 }
 
 half3 MR_Light(MR_Surface s, half moonShadow, half torchVis)
 {
-    half3 amb = lerp(_MR_AmbGround.rgb, _MR_AmbSky.rgb, s.n.y * 0.5 + 0.5) * s.ao;
-    half3 moonL = _MR_MoonDir.xyz;
-    half3 moon = _MR_MoonCol.rgb * moonShadow;
-    half3 c = s.albedo * (amb + moon * saturate(dot(s.n, moonL))) + MR_Spec(s, moonL, moon);
+    half3 f0 = lerp(half3(0.04, 0.04, 0.04), s.albedo, s.metal);
+    half3 diff = s.albedo * (1 - s.metal * 0.85);
+    half nv = saturate(dot(s.n, s.view));
+    half fr = 1 - nv; fr *= fr; fr *= fr;
+    half gloss = 1 - s.rough;
+
+    half3 amb = lerp(_MR_AmbGround.rgb, _MR_AmbSky.rgb, s.n.y * 0.5 + 0.5);
+    half3 c = diff * amb * s.ao;
+    c += MR_Mirror(reflect(-s.view, s.n), s.rough) * (f0 + max(gloss - f0, 0) * fr) * (s.ao * s.ao) / (s.rough * s.rough + 1);
+
+    half3 moonL = _MR_MoonDir.xyz; half ml = saturate(dot(s.n, moonL));
+    c += (diff + MR_Spec(s.n, s.view, moonL, s.rough, f0)) * _MR_MoonCol.rgb * (moonShadow * ml);
 
     float3 td = _MR_Torch.xyz - s.pos;
-    float d2 = dot(td, td);
-    half3 tl = td * rsqrt(d2 + 1e-4);
-    half fall = MR_Falloff(d2, _MR_Torch.w);
-    half3 torch = _MR_TorchCol.rgb * fall;
-    half aoT = lerp(1, s.ao, 0.45);
-    c += (s.albedo * saturate(dot(s.n, tl) * 0.85 + 0.15) + MR_Spec(s, tl, 1)) * torch * torchVis * aoT;
-    c += s.albedo * torch * 0.07 * s.ao;     // bounced light: corridors next to the runner are never pitch black
-    c += s.albedo * MR_Accents(s.pos, s.n) * aoT;
+    float d2 = dot(td, td), dist = sqrt(d2 + 1e-4);
+    half3 tl = td / dist;
+    half3 torch = _MR_TorchCol.rgb * MR_Falloff(d2 + s.soft, _MR_Torch.w) / (1 + s.soft * 0.35 / (0.3 + d2));
+    half aoT = lerp(1, s.ao, 0.55), nl = dot(s.n, tl);
+    c += (diff * saturate(nl * 0.88 + 0.12) + MR_Spec(s.n, s.view, tl, s.rough, f0) * saturate(nl * 1.4)) * torch * torchVis * aoT;
+    c += diff * torch * 0.07 * s.ao;         // bounced light: corridors next to the runner are never pitch black
+    c += MR_Accents(s, diff, f0) * aoT;
     return c;
+}
+
+half3 MR_Haze(float3 ray, float dist)
+{
+    float3 q = _MR_Torch.xyz - _WorldSpaceCameraPos;
+    float b = dot(q, ray), h = sqrt(max(dot(q, q) - b * b, 0) + 0.12);
+    half air = (atan((dist - b) / h) + atan(b / h)) / h;
+    return _MR_TorchCol.rgb * (air * _MR_Haze * saturate(1.15 - h / 7.0));   // walls keep the glow from spreading for ever
 }
 
 // ---- air -------------------------------------------------------------------
@@ -169,7 +243,10 @@ half3 MR_Air(half3 c, float3 pos, half torchVis)
     float3 td = _MR_Torch.xyz - pos;
     half3 mist = _MR_Mist.rgb * (_MR_AmbSky.rgb * 1.7 + dot(_MR_MoonCol.rgb, 0.33) * 0.30 + _MR_TorchCol.rgb * MR_Falloff(dot(td, td), _MR_Torch.w) * torchVis * 0.32);
     c = lerp(c, mist, m);
-    float dist = distance(pos, _WorldSpaceCameraPos);
-    return lerp(_MR_Fog.rgb, c, exp2(-_MR_Fog.a * dist * _MR_Fog.a * dist));
+    float3 ray = pos - _WorldSpaceCameraPos;
+    float dist = length(ray); ray /= max(dist, 1e-3);
+    c = lerp(_MR_Fog.rgb, c, exp2(-_MR_Fog.a * dist * _MR_Fog.a * dist));
+    // The fire lights the air itself: light scattered towards the lens all along the ray, solved exactly.
+    return c + MR_Haze(ray, dist);
 }
 #endif

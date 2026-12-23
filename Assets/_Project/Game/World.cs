@@ -52,6 +52,15 @@ namespace MazeRunner
             RenderSettings.fog = false;
             RenderSettings.skybox = null;
 
+            // Only ever seen from between the walls: from above it is the colour of the fog.
+            var sky = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(sky.GetComponent<Collider>());
+            sky.name = "Sky"; sky.transform.SetParent(parent, false);
+            var sr = sky.GetComponent<MeshRenderer>();
+            sr.sharedMaterial = new Material(AssetBank.I.Sky); sr.sharedMaterial.SetFloat("_Cloud", theme.Clouds);
+            sr.localBounds = new Bounds(Vector3.zero, Vector3.one * 2000f);
+            sr.shadowCastingMode = ShadowCastingMode.Off; sr.receiveShadows = false;
+
             var moon = new GameObject("Moon").AddComponent<Light>();
             moon.transform.SetParent(parent, false);
             moon.type = LightType.Directional;

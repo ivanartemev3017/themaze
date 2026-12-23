@@ -5,11 +5,19 @@ using UnityEngine.Rendering;
 
 namespace MazeRunner
 {
+    /// <summary>Sculpted stones of one world (Tools/build_stone.py).</summary>
+    [Serializable]
+    public sealed class StoneKit { public Mesh[] Walls, WallsFar, Pillars, PillarsFar, Rubble; }
+
     [Serializable]
     public sealed class ThemeAssets
     {
         public string Id;
-        public Material WallSide, WallTop, Floor, Ground;
+        public StoneKit Stone;
+        public Material WallSide, Floor, Ground;
+        public Material Extra;       // pipes, gears, drifts of sand
+        public float FloorScale = 0.3f;
+        public float Haze = 0.03f, Clouds = 0.6f;
         public Material Disc;        // turning blocks (the Clockwork)
         public Color Ambient = new(0.08f, 0.09f, 0.12f);          // characters and pickups (URP Lit)
         public Color AmbientSky = new(0.3f, 0.34f, 0.45f), AmbientGround = new(0.16f, 0.16f, 0.18f);
@@ -52,7 +60,7 @@ namespace MazeRunner
         public Material ShardMat, KeyMat, HourglassMat, HourglassGlass, CrystalMat, GateMat, PlayerMat;
 
         [Header("FX")]
-        public Material Glow, Leaf, Puff, WallShadow;
+        public Material Glow, Leaf, Gravel, Puff, WallShadow, Hair, Flame, Sky, Wood;
         public VolumeProfile Profile;
 
         [Header("Audio")]

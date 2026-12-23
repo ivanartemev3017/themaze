@@ -22,8 +22,7 @@ namespace MazeRunner
 
         Animator _anim;
         Transform _upper, _lower, _hand, _head, _stick, _flameAt;
-        ParticleSystem _flame;
-        Light _key;
+        Material _fire; Vector3 _was, _lean;
         Vector3 _smooth; bool _init;
         float _seed, _look, _emberT, _range;
         Color _color;
@@ -41,20 +40,21 @@ namespace MazeRunner
                 t._head = t._anim.GetBoneTransform(HumanBodyBones.Head);
             }
 
-            var kit = new MeshKit { SideUV = 1f, TopUV = 1f };
+            var kit = new MeshKit { SideUV = 1f, TopUV = 1f, Block = true };
             kit.Box(new Vector3(-0.025f, -0.22f, -0.025f), new Vector3(0.025f, 0.36f, 0.025f));
             kit.Box(new Vector3(-0.045f, 0.33f, -0.045f), new Vector3(0.045f, 0.46f, 0.045f), 0.02f);
-            t._stick = MeshKit.Spawn("Torch", player.transform, kit.Build("Torch"), AssetBank.I.GateMat, AssetBank.I.GateMat).transform;
+            t._stick = MeshKit.Spawn("Torch", player.transform, kit.Build("Torch"), AssetBank.I.Wood, AssetBank.I.Wood).transform;
             t._flameAt = new GameObject("FlameAt").transform;
             t._flameAt.SetParent(t._stick, false);
             t._flameAt.localPosition = Vector3.up * 0.46f;
-            if (Fx.I != null) t._flame = Fx.I.Flame(t._flameAt, color);
+            var fire = new GameObject("Fire"); fire.transform.SetParent(t._flameAt, false);
+            fire.transform.localScale = new Vector3(0.62f, 0.86f, 0.62f);
+            fire.AddComponent<MeshFilter>().sharedMesh = MeshKit.UprightQuad(1f, 1f);
+            t._fire = new Material(AssetBank.I.Flame); t._fire.SetColor("_Color", color); t._fire.SetFloat("_Seed", t._seed);
+            var fr = fire.AddComponent<MeshRenderer>(); fr.sharedMaterial = t._fire; fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            t._was = player.transform.position;
 
-            // URP light for the character and pickups only; the maze itself is lit by MazeLight.
-            t._key = new GameObject("KeyLight").AddComponent<Light>();
-            t._key.transform.SetParent(player.transform, false);
-            t._key.type = LightType.Point; t._key.color = color; t._key.range = 7f; t._key.shadows = LightShadows.None;
-            if (MazeLight.I != null) { MazeLight.I.HasTorch = true; MazeLight.I.TorchColor = color; }
+            if (MazeLight.I != null) { MazeLight.I.HasTorch = true; MazeLight.I.Runner = player.transform; MazeLight.I.TorchColor = color; }
             t._stick.position = player.transform.position + Vector3.up * 1.6f;
             t.LateUpdate();
             return t;
@@ -99,10 +99,11 @@ namespace MazeRunner
                 MazeLight.I.TorchPower = power;
                 MazeLight.I.TorchRange = _range * (0.35f + 0.65f * Burn);
             }
-            _key.transform.position = transform.position + f * 1.3f + r * 0.9f + up * 2.7f;
-            _key.intensity = 5.2f * power;
-
-            if (_flame != null) { var e = _flame.emission; e.rateOverTime = 52f * Burn; }
+            // The fire streams behind a running hand and lies down in a gust.
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f); var speed = Vector3.ClampMagnitude((transform.position - _was) / dt, 11f); _was = transform.position;
+            _lean = Vector3.Lerp(_lean, -speed * 0.085f + f * (-0.5f * _gust) + new Vector3(gust - 0.5f, 0f, fast - 0.5f) * 0.3f, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            _fire.SetVector("_Lean", new Vector4(_lean.x, _lean.z, 0f, 0f));
+            _fire.SetFloat("_Burn", Mathf.Clamp01(power * 1.05f));
             _emberT -= Time.deltaTime;
             if (_emberT <= 0f && Burn > 0.2f)
             {
@@ -110,6 +111,8 @@ namespace MazeRunner
                 Fx.I?.Ember(p, up * Random.Range(0.4f, 1.3f) + Random.insideUnitSphere * 0.4f, Random.Range(0.03f, 0.07f), Random.Range(0.5f, 1.4f));
             }
         }
+
+        void OnDestroy() { if (_fire != null) Destroy(_fire); }
 
         void LookBack()
         {

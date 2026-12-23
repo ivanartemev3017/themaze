@@ -35,10 +35,6 @@ namespace MazeRunner
                 case PickupKind.Key:
                     visual = KeyModel(go.transform, bank.KeyMat);
                     glow = new Color(1f, 0.75f, 0.2f, 1.3f);
-                    var l = new GameObject("KeyLight").AddComponent<Light>();
-                    l.transform.SetParent(go.transform, false);
-                    l.transform.localPosition = Vector3.up * 2f;
-                    l.color = new Color(1f, 0.75f, 0.3f); l.range = 7f; l.intensity = 4f; l.shadows = LightShadows.None;
                     break;
                 case PickupKind.Hourglass:
                     visual = Model(go.transform, bank.Hourglass, bank.HourglassMat, 1.1f);

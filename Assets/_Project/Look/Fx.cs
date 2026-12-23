@@ -84,10 +84,10 @@ namespace MazeRunner
             var lim = _dust.limitVelocityOverLifetime; lim.enabled = true; lim.dampen = 0.12f; lim.limit = 0.5f;
             _dust.Play();
 
-            _debris = Make("Debris", new Material(AssetBank.I.Leaf), 160);
+            _debris = Make("Debris", new Material(AssetBank.I.Gravel), 160);
             var dm = _debris.main; dm.gravityModifier = 1.7f; dm.startRotation3D = true;
             var dr = _debris.GetComponent<ParticleSystemRenderer>();
-            dr.renderMode = ParticleSystemRenderMode.Mesh; dr.mesh = MeshKit.Gem(0.5f, 0.7f, 5); dr.alignment = ParticleSystemRenderSpace.World;
+            dr.renderMode = ParticleSystemRenderMode.Mesh; dr.mesh = _t.Stone.Rubble[0]; dr.alignment = ParticleSystemRenderSpace.World;
             var drot = _debris.rotationOverLifetime; drot.enabled = true; drot.separateAxes = true;
             drot.x = new ParticleSystem.MinMaxCurve(-7f, 7f); drot.y = new ParticleSystem.MinMaxCurve(-7f, 7f); drot.z = new ParticleSystem.MinMaxCurve(-7f, 7f);
             var ground = new GameObject("Ground").transform; ground.SetParent(transform, false);
@@ -207,25 +207,6 @@ namespace MazeRunner
                 var e = new ParticleSystem.EmitParams { position = p, velocity = v, startSize = Random.Range(0.06f, 0.14f), startLifetime = Random.Range(0.35f, 0.8f), startColor = c };
                 _splinters.Emit(e, 1);
             }
-        }
-
-        /// <summary>Continuous fire for the torch; the caller positions it.</summary>
-        public ParticleSystem Flame(Transform at, Color tint)
-        {
-            var hot = new Color(tint.r * 1.5f, tint.g * 1.0f, tint.b * 0.7f, 1f);
-            var ps = Make("Flame", Mat(hot, 1f, 0f, 0.55f), 60);
-            ps.transform.SetParent(at, false);
-            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.55f); m.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.36f); m.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);
-            var e = ps.emission; e.enabled = true; e.rateOverTime = 52f;
-            var s = ps.shape; s.enabled = true; s.shapeType = ParticleSystemShapeType.Sphere; s.radius = 0.05f;
-            var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = 0f; v.z = 0f; v.y = 1.7f;
-            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, Curve((0f, 0.7f), (0.2f, 1f), (1f, 0.1f)));
-            var c = ps.colorOverLifetime; c.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.95f, 0.8f), 0f), new GradientColorKey(Color.white, 0.25f), new GradientColorKey(new Color(1f, 0.45f, 0.3f), 1f) }, new[] { new GradientAlphaKey(0.30f, 0f), new GradientAlphaKey(0.26f, 0.5f), new GradientAlphaKey(0f, 1f) });
-            c.color = g;
-            ps.Play();
-            return ps;
         }
     }
 }

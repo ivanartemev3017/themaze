@@ -30,7 +30,7 @@ namespace MazeRunner
             Edge = e;
             Up = up;
             _base = transform.localPosition;
-            _renderer = GetComponent<MeshRenderer>();
+            _renderer = GetComponentInChildren<MeshRenderer>();
             var (min, max) = MazeView.WallBounds(new Edge(e.Vertical, 0, 0));
             var c = MazeView.EdgeCenter(new Edge(e.Vertical, 0, 0));
             _col = gameObject.AddComponent<BoxCollider>();

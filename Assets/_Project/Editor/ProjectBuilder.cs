@@ -31,7 +31,9 @@ namespace MazeRunner.EditorTools
             Directory.CreateDirectory(Root + "/Scenes");
             Directory.CreateDirectory(Root + "/Art/Post");
 
+            AssetDatabase.Refresh();
             ConfigureTextures();
+            ConfigurePipeline();
             ConfigureSizeBudget();
             var bank = AssetDatabase.LoadAssetAtPath<AssetBank>(BankPath);
             if (bank == null)
@@ -40,10 +42,16 @@ namespace MazeRunner.EditorTools
                 AssetDatabase.CreateAsset(bank, BankPath);
             }
 
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
             _stone = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Stone.shader");
             var creature = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Creature.shader");
-            bank.Leaf = Mat("Leaf", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Leaf.shader"), m => { });
+            bank.Leaf = Mat("Leaf", Sh("Leaf"), m =>
+            {
+                m.SetTexture("_BaseMap", Pic("Ivy_Color")); m.SetColor("_Tint", new Color(0.80f, 0.86f, 0.80f)); m.SetFloat("_Cut", 0.42f); m.SetFloat("_Through", 0.4f);
+            });
+            bank.Gravel = Mat("Gravel", Sh("Leaf"), m => { m.SetFloat("_Cut", 0f); m.SetFloat("_Through", 0f); });
+            bank.Flame = Mat("Flame", Sh("Flame"), m => { });
+            bank.Sky = Mat("Sky", Sh("Sky"), m => { });
+            bank.Wood = StoneMat("Wood", "Rust", new Color(0.62f, 0.55f, 0.48f), null, Color.white, m => { });
             bank.WallShadow = Mat("WallShadow", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/WallShadow.shader"), m => { });
             bank.Puff = Mat("Puff", AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Puff.shader"), m => { });
             bank.Themes = new[]
@@ -51,10 +59,11 @@ namespace MazeRunner.EditorTools
                 new ThemeAssets
                 {
                     Id = "stone",
-                    WallSide = StoneMat("Stone_WallSide", "Bricks076C", new Color(0.86f, 0.87f, 0.84f), 0.30f, 0.15f, 0f, 1.2f, 0.7f),
-                    WallTop  = StoneMat("Stone_WallTop", "Moss002", new Color(0.60f, 0.74f, 0.50f), 0.12f, 0.08f, 0f, 1f, 0.9f),
-                    Floor    = StoneMat("Stone_Floor", "PavingStones138", new Color(0.84f, 0.83f, 0.80f), 0.36f, 0.24f, 0.75f, 1.2f, 0.8f),
-                    Ground   = StoneMat("Stone_Ground", "Moss002", new Color(0.20f, 0.25f, 0.18f), 0.1f, 0.05f, 0f, 1f, 1f),
+                    Stone = StoneImporter.Kit("stone"), FloorScale = 0.30f, Haze = 0.030f, Clouds = 0.65f,
+                    WallSide = StoneMat("Stone_WallSide", "Rubblewall", new Color(0.92f, 0.96f, 1.0f), "Moss", new Color(1.0f, 1.0f, 1.25f), m => { F(m, "_CapSat", 0.85f); F(m, "_Sat", 0.8f); F(m, "_CapScale", 1.4f); F(m, "_CapTop", 0.95f); F(m, "_CapCreep", 0.55f); F(m, "_CapFoot", 0.45f); F(m, "_Damp", 0.55f); F(m, "_Grime", 0.7f); }),
+                    Floor = StoneMat("Stone_Floor", "Cobbles", new Color(0.80f, 0.83f, 0.92f), "Moss", new Color(0.75f, 0.75f, 0.9f), m => { F(m, "_Sat", 0.8f); F(m, "_CapScale", 2.2f); F(m, "_CapTop", 0.75f); F(m, "_Depth", 0.035f); F(m, "_Wet", 0.9f); F(m, "_Damp", 0.6f); F(m, "_BumpScale", 1.25f); F(m, "_Grime", 0.8f); }),
+                    Ground = StoneMat("Stone_Ground", "Moss", new Color(0.30f, 0.32f, 0.40f), null, Color.white, m => F(m, "_Grime", 1f)),
+                    Extra = StoneMat("Stone_Extra", "Rust", Color.white, null, Color.white, m => { }),
                     Ambient = new Color(0.20f, 0.22f, 0.28f),
                     AmbientSky = new Color(0.38f, 0.43f, 0.54f), AmbientGround = new Color(0.22f, 0.23f, 0.25f),
                     Moon = new Color(0.60f, 0.69f, 0.92f), MoonIntensity = 0.52f, MoonDir = new Vector3(0.62f, 0.80f, 0.36f),
@@ -69,16 +78,17 @@ namespace MazeRunner.EditorTools
                 new ThemeAssets
                 {
                     Id = "sewer",
-                    WallSide = StoneMat("Sewer_WallSide", "Bricks097", new Color(0.66f, 0.64f, 0.60f), 0.5f, 0.5f, 0f, 1.1f, 0.9f),
-                    WallTop  = StoneMat("Sewer_WallTop", "Concrete042A", new Color(0.62f, 0.66f, 0.64f), 0.35f, 0.2f, 0f, 0.6f, 0.9f),
-                    Floor    = StoneMat("Sewer_Floor", "Concrete031", new Color(0.46f, 0.54f, 0.58f), 0.55f, 0.6f, 1f, 1f, 0.8f),
-                    Ground   = StoneMat("Sewer_Ground", "Concrete042A", new Color(0.12f, 0.15f, 0.16f), 0.3f, 0.2f, 0f, 1f, 1f),
+                    Stone = StoneImporter.Kit("sewer"), FloorScale = 0.30f, Haze = 0.045f, Clouds = 0.9f,
+                    WallSide = StoneMat("Sewer_WallSide", "Mossybrick", new Color(3.9f, 3.75f, 3.8f), "Moss", new Color(0.60f, 0.66f, 0.9f), m => { F(m, "_Sat", 0.45f); F(m, "_CapSat", 0.7f); F(m, "_CapScale", 1.5f); F(m, "_CapTop", 0.8f); F(m, "_CapCreep", 0.35f); F(m, "_CapFoot", 0.75f); F(m, "_Damp", 1f); F(m, "_Rough", 0.85f); F(m, "_Grime", 0.8f); }),
+                    Floor = StoneMat("Sewer_Floor", "Slabs", new Color(1.6f, 1.75f, 1.9f), "Moss", new Color(0.34f, 0.38f, 0.55f), m => { F(m, "_CapScale", 2.2f); F(m, "_CapTop", 0.45f); F(m, "_Depth", 0.02f); F(m, "_Wet", 1f); F(m, "_Damp", 1f); F(m, "_Rough", 0.8f); F(m, "_BumpScale", 1.2f); F(m, "_Grime", 0.8f); }),
+                    Ground = StoneMat("Sewer_Ground", "Moss", new Color(0.14f, 0.17f, 0.25f), null, Color.white, m => F(m, "_Grime", 1f)),
+                    Extra = StoneMat("Sewer_Extra", "Rust", new Color(0.85f, 0.95f, 1f), "Moss", new Color(0.35f, 0.38f, 0.5f), m => { F(m, "_CapTop", 0.7f); F(m, "_CapCreep", 0f); F(m, "_Metal", 0.55f); F(m, "_Rough", 0.8f); F(m, "_Damp", 0.8f); }),
                     Ambient = new Color(0.17f, 0.21f, 0.22f),
-                    AmbientSky = new Color(0.32f, 0.42f, 0.42f), AmbientGround = new Color(0.18f, 0.24f, 0.23f),
-                    Moon = new Color(0.50f, 0.82f, 0.74f), MoonIntensity = 0.42f, MoonDir = new Vector3(-0.45f, 0.85f, 0.42f),
+                    AmbientSky = new Color(0.38f, 0.43f, 0.44f), AmbientGround = new Color(0.18f, 0.24f, 0.23f),
+                    Moon = new Color(0.62f, 0.84f, 0.80f), MoonIntensity = 0.42f, MoonDir = new Vector3(-0.45f, 0.85f, 0.42f),
                     Torch = new Color(1f, 0.68f, 0.34f),
                     Exit = new Color(0.45f, 0.82f, 1f),
-                    Mist = new Color(0.52f, 0.72f, 0.60f), MistAmount = 0.85f, Fog = new Color(0.06f, 0.11f, 0.10f),
+                    Mist = new Color(0.58f, 0.70f, 0.62f), MistAmount = 0.6f, Fog = new Color(0.06f, 0.11f, 0.10f),
                     Dust = new Color(0.50f, 0.54f, 0.50f), Mote = new Color(0.7f, 1f, 0.9f), Rubble = new Color(0.22f, 0.20f, 0.18f),
                     Wind = new Vector3(0f, -2.6f, 0f),
                     EnemyTint = new Color(0.42f, 0.50f, 0.36f), EnemyTex = SpiderTex("SandSpiser Color"), EnemyRim = new Color(0.10f, 0.26f, 0.22f),
@@ -87,13 +97,14 @@ namespace MazeRunner.EditorTools
                 new ThemeAssets
                 {
                     Id = "sands",
-                    WallSide = StoneMat("Sands_WallSide", "Bricks084", new Color(0.95f, 0.82f, 0.64f), 0.2f, 0.12f, 0f, 1.2f, 0.6f),
-                    WallTop  = StoneMat("Sands_WallTop", "Ground080", new Color(0.92f, 0.80f, 0.60f), 0.1f, 0.05f, 0f, 0.35f, 0.7f),
-                    Floor    = StoneMat("Sands_Floor", "Tiles139", new Color(0.86f, 0.72f, 0.52f), 0.28f, 0.2f, 0f, 1.1f, 0.8f),
-                    Ground   = StoneMat("Sands_Ground", "Ground080", new Color(0.42f, 0.32f, 0.22f), 0.1f, 0.05f, 0f, 0.35f, 0.8f),
+                    Stone = StoneImporter.Kit("sands"), FloorScale = 0.28f, Haze = 0.034f, Clouds = 0.35f,
+                    WallSide = StoneMat("Sands_WallSide", "Fortress", new Color(0.95f, 0.97f, 1.0f), "Sand", new Color(1.75f, 1.58f, 1.32f), m => { F(m, "_Sat", 0.72f); F(m, "_CapScale", 1.1f); F(m, "_CapTop", 1.1f); F(m, "_CapCreep", 0.18f); F(m, "_CapFoot", 0.55f); F(m, "_Grime", 0.55f); }),
+                    Floor = StoneMat("Sands_Floor", "Flagstone", new Color(1.75f, 1.65f, 1.5f), "Sand", new Color(1.7f, 1.52f, 1.25f), m => { F(m, "_Sat", 0.75f); F(m, "_CapScale", 1.8f); F(m, "_CapTop", 1.15f); F(m, "_Depth", 0.02f); F(m, "_BumpScale", 1.2f); F(m, "_Grime", 0.6f); }),
+                    Ground = StoneMat("Sands_Ground", "Sand", new Color(0.72f, 0.56f, 0.40f), null, Color.white, m => F(m, "_Grime", 0.8f)),
+                    Extra = StoneMat("Sands_Extra", "Sand", new Color(1.75f, 1.58f, 1.32f), null, Color.white, m => F(m, "_Grime", 0.4f)),
                     Ambient = new Color(0.25f, 0.20f, 0.16f),
                     AmbientSky = new Color(0.38f, 0.38f, 0.50f), AmbientGround = new Color(0.29f, 0.22f, 0.18f),
-                    Moon = new Color(1f, 0.78f, 0.56f), MoonIntensity = 0.5f, MoonDir = new Vector3(0.75f, 0.70f, -0.28f),
+                    Moon = new Color(0.80f, 0.80f, 0.92f), MoonIntensity = 0.5f, MoonDir = new Vector3(0.75f, 0.70f, -0.28f),
                     Torch = new Color(1f, 0.58f, 0.24f),
                     Exit = new Color(0.40f, 1f, 0.88f),
                     Mist = new Color(0.86f, 0.66f, 0.44f), MistAmount = 0.6f, Fog = new Color(0.17f, 0.12f, 0.09f),
@@ -105,11 +116,12 @@ namespace MazeRunner.EditorTools
                 new ThemeAssets
                 {
                     Id = "clock",
-                    WallSide = StoneMat("Clock_WallSide", "MetalPlates006", new Color(1.25f, 1.12f, 0.96f), 0.55f, 0.55f, 0f, 1.1f, 0.8f),
-                    WallTop  = StoneMat("Clock_WallTop", "Concrete042A", new Color(1.15f, 0.84f, 0.46f), 0.45f, 0.4f, 0f, 0.5f, 0.8f),
-                    Floor    = StoneMat("Clock_Floor", "PavingStones138", new Color(0.66f, 0.66f, 0.74f), 0.42f, 0.35f, 0.3f, 1.1f, 0.8f),
-                    Ground   = StoneMat("Clock_Ground", "Concrete042A", new Color(0.14f, 0.14f, 0.17f), 0.3f, 0.2f, 0f, 1f, 1f),
-                    Disc     = StoneMat("Clock_Disc", "MetalPlates004", new Color(1.05f, 0.80f, 0.52f), 0.6f, 0.6f, 0f, 1.2f, 0.7f),
+                    Stone = StoneImporter.Kit("clock"), FloorScale = 0.30f, Haze = 0.034f, Clouds = 0.7f,
+                    WallSide = StoneMat("Clock_WallSide", "Plates", new Color(1.9f, 1.8f, 1.7f), "Rust", new Color(1.55f, 1.35f, 0.95f), m => { F(m, "_CapSat", 0.62f); F(m, "_CapScale", 1.2f); F(m, "_CapTop", 0.55f); F(m, "_CapCreep", 0.45f); F(m, "_CapFoot", 0.6f); F(m, "_Metal", 0.55f); F(m, "_CapMetal", 0.5f); F(m, "_Rough", 1.3f); F(m, "_Grime", 0.75f); }),
+                    Floor = StoneMat("Clock_Floor", "Slabs", new Color(1.5f, 1.55f, 1.8f), "Rust", new Color(0.9f, 0.85f, 0.8f), m => { F(m, "_CapSat", 0.5f); F(m, "_CapScale", 1.6f); F(m, "_CapTop", 0.35f); F(m, "_Depth", 0.02f); F(m, "_Wet", 0.5f); F(m, "_Damp", 0.5f); F(m, "_BumpScale", 1.2f); F(m, "_Grime", 0.8f); }),
+                    Ground = StoneMat("Clock_Ground", "Slabs", new Color(0.32f, 0.34f, 0.44f), null, Color.white, m => F(m, "_Grime", 1f)),
+                    Disc = StoneMat("Clock_Disc", "Plates", new Color(2.3f, 1.65f, 0.95f), "Rust", new Color(1.5f, 1.2f, 0.9f), m => { F(m, "_CapScale", 1.2f); F(m, "_CapTop", 0.6f); F(m, "_Metal", 0.7f); F(m, "_CapMetal", 0.35f); F(m, "_Rough", 1.2f); F(m, "_Grime", 0.7f); }),
+                    Extra = StoneMat("Clock_Extra", "Rust", new Color(2.9f, 2.5f, 1.7f), null, Color.white, m => { F(m, "_Sat", 0.55f); F(m, "_Metal", 0.85f); F(m, "_Rough", 0.62f); F(m, "_BumpScale", 0.7f); F(m, "_Grime", 0.8f); }),
                     Ambient = new Color(0.21f, 0.20f, 0.24f),
                     AmbientSky = new Color(0.44f, 0.44f, 0.54f), AmbientGround = new Color(0.28f, 0.26f, 0.25f),
                     Moon = new Color(0.72f, 0.74f, 0.96f), MoonIntensity = 0.52f, MoonDir = new Vector3(-0.58f, 0.80f, 0.40f),
@@ -132,16 +144,21 @@ namespace MazeRunner.EditorTools
             {
                 m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "Arissa_Color.jpg"));
                 m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "Arissa_Normal.jpg"));
-                m.SetColor("_BaseColor", new Color(1.55f, 1.5f, 1.45f)); m.SetFloat("_Gloss", 0.38f); m.SetFloat("_Spec", 0.22f);
-                m.SetColor("_Rim", new Color(0.20f, 0.26f, 0.38f)); m.SetFloat("_Lift", 0.09f);
+                m.SetColor("_BaseColor", new Color(1.3f, 1.27f, 1.24f)); m.SetFloat("_Rough", 0.62f); m.SetFloat("_RoughTex", 0.35f);
+                m.SetColor("_Rim", new Color(0.20f, 0.26f, 0.38f)); m.SetFloat("_Lift", 0.16f);
             });
-            bank.GateMat = Mat("Gate", lit, m => { m.SetColor("_BaseColor", new Color(0.18f, 0.17f, 0.16f)); m.SetFloat("_Metallic", 0.85f); m.SetFloat("_Smoothness", 0.45f); });
+bank.GateMat = StoneMat("Gate", "Rust", new Color(0.80f, 0.86f, 0.95f), null, Color.white, m => { F(m, "_Metal", 0.7f); F(m, "_Rough", 0.75f); });
 
             bank.EnemyMat = Mat("Enemy", creature, m =>
             {
                 m.SetTexture("_BaseMap", SpiderTex("SandSpiser Color"));
                 m.SetTexture("_BumpMap", SpiderTex("Spider Norms"));
-                m.SetColor("_BaseColor", Color.white); m.SetFloat("_Gloss", 0.62f);
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_Rough", 0.42f); m.SetFloat("_RoughTex", 0.4f); m.SetFloat("_Skin", 0.55f);
+            });
+            bank.Hair = Mat("Hair", Sh("Hair"), m =>
+            {
+                m.SetTexture("_BaseMap", SpiderTex("SandSpiser Color")); m.SetFloat("_Rough", 0.55f);
+                m.SetFloat("_HairLength", 0.055f); m.SetFloat("_HairScale", 95f); m.SetFloat("_HairThin", 0.45f);
             });
 
             var glowShader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Glow.shader");
@@ -191,14 +208,28 @@ namespace MazeRunner.EditorTools
             return clip;
         }
 
-        static Material StoneMat(string name, string tex, Color tint, float gloss, float spec, float wet, float bump, float grime) => Mat(name, _stone, m =>
+        static Shader Sh(string name) => AssetDatabase.LoadAssetAtPath<Shader>($"{Root}/Art/Shaders/{name}.shader");
+        static Texture2D Pic(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + name + ".png");
+        static void F(Material m, string name, float v) => m.SetFloat(name, v);
+
+        /// <summary>A stone and what grows on it (null = nothing). Everything not set in <paramref name="more"/> goes back to its default.</summary>
+        static Material StoneMat(string name, string tex, Color tint, string cap, Color capTint, System.Action<Material> more) => Mat(name, _stone, m =>
         {
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Color.jpg"));
-            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + tex + "_Normal.jpg"));
-            m.SetColor("_BaseColor", tint);
-            m.SetFloat("_Gloss", gloss); m.SetFloat("_Spec", spec); m.SetFloat("_Wet", wet); m.SetFloat("_BumpScale", bump); m.SetFloat("_Grime", grime);
+            m.CopyPropertiesFromMaterial(new Material(_stone));
+            m.SetTexture("_BaseMap", Pic(tex + "_Color")); m.SetTexture("_SurfMap", Pic(tex + "_Surf")); m.SetColor("_BaseColor", tint);
+            if (cap != null) { m.SetTexture("_CapMap", Pic(cap + "_Color")); m.SetTexture("_CapSurf", Pic(cap + "_Surf")); m.SetColor("_CapColor", capTint); }
+            else { m.SetFloat("_CapTop", 0f); m.SetFloat("_CapCreep", 0f); m.SetFloat("_CapFoot", 0f); }
+            more(m);
             m.shaderKeywords = System.Array.Empty<string>();
         });
+
+        /// <summary>Sharp by default; QualityGuard takes away what a phone cannot carry.</summary>
+        static void ConfigurePipeline()
+        {
+            var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
+            rp.msaaSampleCount = 4; rp.renderScale = 1f; rp.colorGradingMode = ColorGradingMode.HighDynamicRange;
+            EditorUtility.SetDirty(rp);
+        }
 
         // ── textures & materials ────────────────────────────────────────────────
         static void ConfigureTextures()
@@ -210,6 +241,15 @@ namespace MazeRunner.EditorTools
                 bool normal = path.EndsWith("_Normal.jpg");
                 bool changed = false;
                 if (normal && imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; changed = true; }
+                bool surf = path.EndsWith("_Surf.png"), leaf = path.EndsWith("Ivy_Color.png");
+                if (surf && imp.sRGBTexture) { imp.sRGBTexture = false; changed = true; }
+                if (leaf && !imp.mipMapsPreserveCoverage) { imp.alphaIsTransparency = true; imp.mipMapsPreserveCoverage = true; imp.alphaTestReferenceValue = 0.42f; changed = true; }
+                if (path.EndsWith(".png"))
+                {
+                    var a = imp.GetPlatformTextureSettings("Android");
+                    var want = surf || leaf ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6;
+                    if (!a.overridden || a.format != want) { a.overridden = true; a.format = want; a.maxTextureSize = 1024; imp.SetPlatformTextureSettings(a); changed = true; }
+                }
                 if (imp.maxTextureSize != 1024) { imp.maxTextureSize = 1024; changed = true; }
                 if (imp.anisoLevel != 4) { imp.anisoLevel = 4; changed = true; }
                 if (changed) imp.SaveAndReimport();
@@ -310,18 +350,18 @@ namespace MazeRunner.EditorTools
             AssetDatabase.CreateAsset(p, path);
 
             var bloom = p.Add<Bloom>(true);
-            bloom.threshold.Override(0.85f);
-            bloom.intensity.Override(1.15f);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.75f);
             bloom.scatter.Override(0.62f);
             bloom.highQualityFiltering.Override(false);
 
             var tone = p.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.Neutral);
+            tone.mode.Override(TonemappingMode.ACES);
 
             var color = p.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0.7f);
-            color.contrast.Override(14f);
-            color.saturation.Override(8f);
+            color.postExposure.Override(1.5f);
+            color.contrast.Override(4f);
+            color.saturation.Override(-6f);
 
             var vig = p.Add<Vignette>(true);
             vig.intensity.Override(0.32f);
